@@ -70,7 +70,8 @@ void main() {
     ));
     expect(find.text('Beranda'), findsNWidgets(2));
     await tester.tap(find.text('Kegiatan'));
-    await tester.pumpAndSettle();
+    // Bukan pumpAndSettle: indikator memuat berputar terus saat tes.
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Kegiatan'), findsNWidgets(2));
   });
 }
