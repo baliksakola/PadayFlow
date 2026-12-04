@@ -126,6 +126,7 @@ class _HalamanCatatanState extends State<HalamanCatatan> {
                     itemBuilder: (_, i) {
                       final c = tampil[i];
                       return ListTile(
+                        leading: ikonKategori(c.kategori),
                         title: Text(c.judul),
                         subtitle: Text(
                           [c.kategori, c.isi]
@@ -288,4 +289,41 @@ class _HalamanUbahCatatanState extends State<HalamanUbahCatatan> {
       ),
     );
   }
+}
+
+/// Ikon dari nama kategori; warnanya tetap untuk nama yang sama.
+Widget ikonKategori(String kategori) {
+  final k = kategori.toLowerCase();
+  const kata = {
+    'sekolah': Icons.school,
+    'ajar': Icons.school,
+    'rumah': Icons.home,
+    'keluarga': Icons.family_restroom,
+    'kerja': Icons.work,
+    'rapat': Icons.groups,
+    'belanja': Icons.shopping_cart,
+    'uang': Icons.payments,
+    'ide': Icons.lightbulb,
+  };
+  var ikon = Icons.sticky_note_2;
+  for (final e in kata.entries) {
+    if (k.contains(e.key)) {
+      ikon = e.value;
+      break;
+    }
+  }
+  const warna = [
+    Colors.blue,
+    Colors.teal,
+    Colors.orange,
+    Colors.purple,
+    Colors.pink,
+    Colors.green,
+  ];
+  final w = warna[k.codeUnits.fold(0, (a, b) => a + b) % warna.length];
+  return CircleAvatar(
+    backgroundColor: w,
+    foregroundColor: Colors.white,
+    child: Icon(ikon),
+  );
 }

@@ -26,6 +26,7 @@ class Pekerjaan {
     this.tenggat,
     this.prioritas = Prioritas.sedang,
     this.status = Status.belum,
+    this.ingat = true,
   });
 
   final String id;
@@ -34,6 +35,9 @@ class Pekerjaan {
   final DateTime? tenggat;
   final Prioritas prioritas;
   final Status status;
+
+  /// Ingatkan sehari sebelum dan pada hari tenggat.
+  final bool ingat;
 
   /// Terlambat mulai sehari setelah tanggal tenggat.
   bool terlambat(DateTime sekarang) =>
@@ -49,6 +53,7 @@ class Pekerjaan {
         tenggat: tenggat,
         prioritas: prioritas,
         status: baru,
+        ingat: ingat,
       );
 
   Map<String, Object?> keJson() => {
@@ -58,6 +63,7 @@ class Pekerjaan {
         'tenggat': tenggat?.toIso8601String(),
         'prioritas': prioritas.name,
         'status': status.name,
+        'ingat': ingat,
       };
 
   factory Pekerjaan.dariJson(Map<String, dynamic> j) => Pekerjaan(
@@ -69,6 +75,7 @@ class Pekerjaan {
             : DateTime.parse(j['tenggat'] as String),
         prioritas: Prioritas.values.byName(j['prioritas'] as String),
         status: Status.values.byName(j['status'] as String),
+        ingat: j['ingat'] as bool? ?? true,
       );
 }
 

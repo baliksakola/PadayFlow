@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'cadangan.dart';
 import 'catatan.dart';
 import 'kegiatan.dart';
+import 'kunci.dart';
 import 'pekerjaan.dart';
+import 'pengaturan.dart';
 import 'pengingat.dart';
 
 class MenuCadangan extends StatelessWidget {
@@ -16,8 +18,11 @@ class MenuCadangan extends StatelessWidget {
     required this.pekerjaan,
     required this.kegiatan,
     required this.pengingat,
+    required this.pengaturan,
     required this.selesaiPulih,
   });
+
+  final Pengaturan pengaturan;
 
   final SimpananCatatan catatan;
   final SimpananPekerjaan pekerjaan;
@@ -25,7 +30,7 @@ class MenuCadangan extends StatelessWidget {
   final Pengingat pengingat;
   final VoidCallback selesaiPulih;
 
-  Future<void> _cadangkan(ScaffoldMessengerState layar) async {
+  Future<void> cadangkan(ScaffoldMessengerState layar) async {
     try {
       final isi = IsiCadangan(
         await catatan.muat(),
@@ -39,6 +44,9 @@ class MenuCadangan extends StatelessWidget {
         mimeType: 'application/json',
       );
       if (tujuan == null) return; // dibatalkan
+      await pengaturan.catatCadangan(DateTime.now());
+      selesaiPulih();
+      await pengingat.sinkron();
       layar.showSnackBar(
           const SnackBar(content: Text('Cadangan tersimpan.')));
     } catch (_) {
@@ -87,9 +95,7 @@ class MenuCadangan extends StatelessWidget {
     );
     if (ya != true) return;
 
-    final List<Kegiatan> lama;
     try {
-      lama = await kegiatan.muat().catchError((_) => <Kegiatan>[]);
       await catatan.simpan(isi.catatan);
       await pekerjaan.simpan(isi.pekerjaan);
       await kegiatan.simpan(isi.kegiatan);
@@ -99,37 +105,51 @@ class MenuCadangan extends StatelessWidget {
       return;
     }
     selesaiPulih();
+    final peringatan = await pengingat.sinkron();
+    pesan(peringatan == null
+        ? 'Data berhasil dipulihkan.'
+        : 'Data dipulihkan. $peringatan');
+  }
 
-    // Pengingat lama dibatalkan, lalu yang masih akan datang dipasang lagi.
-    var gagal = false;
-    try {
-      for (final k in lama) {
-        await pengingat.batalkan(k.id);
-      }
-      for (final k in isi.kegiatan) {
-        final saat = k.waktuIngat;
-        if (saat != null && saat.isAfter(DateTime.now())) {
-          if (await pengingat.pasang(k) != null) gagal = true;
-        }
-      }
-    } catch (_) {
-      gagal = true;
+  Future<void> _gantiKunci(ScaffoldMessengerState layar) async {
+    final aktif = !pengaturan.kunci;
+    final hasil = await verifikasiPemilik(
+        aktif ? 'Aktifkan kunci aplikasi' : 'Matikan kunci aplikasi');
+    if (hasil == HasilKunci.tidakAdaKunci && aktif) {
+      layar.showSnackBar(const SnackBar(
+          content: Text('Pasang dulu PIN, pola, atau sidik jari di HP.')));
+      return;
     }
-    pesan(gagal
-        ? 'Data dipulihkan, tetapi periksa izin dan pengingat kegiatan.'
-        : 'Data berhasil dipulihkan.');
+    if (hasil == HasilKunci.gagal) return;
+    await pengaturan.aturKunci(aktif);
+    layar.showSnackBar(SnackBar(
+        content: Text(
+            aktif ? 'Kunci aplikasi aktif.' : 'Kunci aplikasi dimatikan.')));
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<bool>(
-      tooltip: 'Cadangan',
-      onSelected: (pulih) => pulih
-          ? _pulihkan(context)
-          : _cadangkan(ScaffoldMessenger.of(context)),
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: false, child: Text('Cadangkan ke file')),
-        PopupMenuItem(value: true, child: Text('Pulihkan dari file')),
+    return PopupMenuButton<int>(
+      tooltip: 'Menu lain',
+      onSelected: (pilihan) {
+        final layar = ScaffoldMessenger.of(context);
+        switch (pilihan) {
+          case 0:
+            cadangkan(layar);
+          case 1:
+            _pulihkan(context);
+          default:
+            _gantiKunci(layar);
+        }
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 0, child: Text('Cadangkan ke file')),
+        const PopupMenuItem(value: 1, child: Text('Pulihkan dari file')),
+        CheckedPopupMenuItem(
+          value: 2,
+          checked: pengaturan.kunci,
+          child: const Text('Kunci aplikasi'),
+        ),
       ],
     );
   }

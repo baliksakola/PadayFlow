@@ -1,5 +1,6 @@
 """Menyesuaikan folder android/ buatan `flutter create` (dijalankan di CI)."""
 import pathlib
+import re
 
 def ganti(berkas, lama, baru):
     p = pathlib.Path(berkas)
@@ -13,6 +14,7 @@ ganti(manifest, 'android:label="padayflow"', 'android:label="PaDayFlow"')
 ganti(manifest, '<application', '''<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application''')
 paket = 'com.dexterous.flutterlocalnotifications'
 ganti(manifest, '</application>', f'''    <receiver android:exported="false" android:name="{paket}.ScheduledNotificationReceiver"/>
@@ -25,6 +27,19 @@ ganti(manifest, '</application>', f'''    <receiver android:exported="false" and
         </receiver>
     </application>''')
 
+# Kunci aplikasi (local_auth) butuh FragmentActivity dan tema AppCompat.
+utama = 'android/app/src/main/kotlin/id/paday/padayflow/MainActivity.kt'
+ganti(utama, 'import io.flutter.embedding.android.FlutterActivity',
+      'import io.flutter.embedding.android.FlutterFragmentActivity')
+ganti(utama, 'FlutterActivity()', 'FlutterFragmentActivity()')
+for folder in ('values', 'values-night'):
+    gaya = pathlib.Path(f'android/app/src/main/res/{folder}/styles.xml')
+    baru, n = re.subn(r'(name="LaunchTheme" parent=")[^"]+',
+                      r'\1Theme.AppCompat.DayNight.NoActionBar', gaya.read_text())
+    if n != 1:
+        raise SystemExit(f'{gaya}: LaunchTheme tidak ditemukan')
+    gaya.write_text(baru)
+
 with open('android/app/build.gradle.kts', 'a') as f:
     f.write('''
 android {
@@ -34,5 +49,6 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.appcompat:appcompat:1.7.0")
 }
 ''')

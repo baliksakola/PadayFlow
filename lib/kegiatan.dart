@@ -10,6 +10,16 @@ const pilihanIngat = <int?, String>{
   1440: '1 hari',
 };
 
+enum Ulang {
+  tidak('Tidak'),
+  harian('Harian'),
+  mingguan('Mingguan'),
+  bulanan('Bulanan');
+
+  const Ulang(this.label);
+  final String label;
+}
+
 class Kegiatan {
   Kegiatan({
     required this.id,
@@ -18,6 +28,7 @@ class Kegiatan {
     this.tempat = '',
     this.keterangan = '',
     this.ingatMenit,
+    this.ulang = Ulang.tidak,
   });
 
   /// Juga dipakai sebagai id notifikasi (harus muat 32 bit).
@@ -27,10 +38,53 @@ class Kegiatan {
   final String tempat;
   final String keterangan;
   final int? ingatMenit;
+  final Ulang ulang;
 
-  DateTime? get waktuIngat => ingatMenit == null
+  DateTime? get waktuIngat => ingatPada(waktu);
+
+  DateTime? ingatPada(DateTime kejadian) => ingatMenit == null
       ? null
-      : waktu.subtract(Duration(minutes: ingatMenit!));
+      : kejadian.subtract(Duration(minutes: ingatMenit!));
+
+  DateTime _ke(int i) {
+    final w = waktu;
+    switch (ulang) {
+      case Ulang.tidak:
+        return w;
+      case Ulang.harian:
+        return DateTime(w.year, w.month, w.day + i, w.hour, w.minute);
+      case Ulang.mingguan:
+        return DateTime(w.year, w.month, w.day + 7 * i, w.hour, w.minute);
+      case Ulang.bulanan:
+        // Tanggal 31 jatuh di hari terakhir pada bulan yang lebih pendek.
+        final akhir = DateTime(w.year, w.month + i + 1, 0).day;
+        return DateTime(w.year, w.month + i, w.day < akhir ? w.day : akhir,
+            w.hour, w.minute);
+    }
+  }
+
+  /// Kejadian mulai [dari], berurutan. Kegiatan berulang tidak ada habisnya.
+  Iterable<DateTime> kejadian(DateTime dari) sync* {
+    if (ulang == Ulang.tidak) {
+      if (!waktu.isBefore(dari)) yield waktu;
+      return;
+    }
+    for (var i = 0;; i++) {
+      final k = _ke(i);
+      if (!k.isBefore(dari)) yield k;
+    }
+  }
+
+  /// Kejadian berikutnya; untuk yang tidak berulang dan sudah lewat: [waktu].
+  DateTime berikutnya(DateTime sekarang) =>
+      kejadian(sekarang).firstOrNull ?? waktu;
+
+  /// Waktu kejadian pada tanggal [hari], bila ada.
+  DateTime? padaHari(DateTime hari) {
+    final k = kejadian(DateTime(hari.year, hari.month, hari.day)).firstOrNull;
+    final besok = DateTime(hari.year, hari.month, hari.day + 1);
+    return k != null && k.isBefore(besok) ? k : null;
+  }
 
   Map<String, Object?> keJson() => {
         'id': id,
@@ -39,6 +93,7 @@ class Kegiatan {
         'tempat': tempat,
         'keterangan': keterangan,
         'ingatMenit': ingatMenit,
+        'ulang': ulang.name,
       };
 
   factory Kegiatan.dariJson(Map<String, dynamic> j) => Kegiatan(
@@ -48,15 +103,17 @@ class Kegiatan {
         tempat: j['tempat'] as String,
         keterangan: j['keterangan'] as String,
         ingatMenit: j['ingatMenit'] as int?,
+        ulang: Ulang.values.byName(j['ulang'] as String? ?? 'tidak'),
       );
 }
 
 /// Yang akan datang (terdekat dulu), lalu yang sudah lewat (terbaru dulu).
 List<Kegiatan> urutkanKegiatan(List<Kegiatan> semua, DateTime sekarang) {
-  final nanti = semua.where((k) => !k.waktu.isBefore(sekarang)).toList()
-    ..sort((a, b) => a.waktu.compareTo(b.waktu));
-  final lewat = semua.where((k) => k.waktu.isBefore(sekarang)).toList()
-    ..sort((a, b) => b.waktu.compareTo(a.waktu));
+  DateTime w(Kegiatan k) => k.berikutnya(sekarang);
+  final nanti = semua.where((k) => !w(k).isBefore(sekarang)).toList()
+    ..sort((a, b) => w(a).compareTo(w(b)));
+  final lewat = semua.where((k) => w(k).isBefore(sekarang)).toList()
+    ..sort((a, b) => w(b).compareTo(w(a)));
   return [...nanti, ...lewat];
 }
 

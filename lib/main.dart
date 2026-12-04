@@ -6,12 +6,15 @@ import 'package:path_provider/path_provider.dart';
 
 import 'catatan.dart';
 import 'halaman_beranda.dart';
+import 'halaman_kalender.dart';
 import 'halaman_catatan.dart';
 import 'halaman_kegiatan.dart';
 import 'halaman_pekerjaan.dart';
 import 'kegiatan.dart';
+import 'kunci.dart';
 import 'menu_cadangan.dart';
 import 'pekerjaan.dart';
+import 'pengaturan.dart';
 import 'pengingat.dart';
 
 Future<void> main() async {
@@ -20,33 +23,53 @@ Future<void> main() async {
   final simpanan = SimpananCatatan(File('${folder.path}/catatan.json'));
   final pekerjaan = SimpananPekerjaan(File('${folder.path}/pekerjaan.json'));
   final kegiatan = SimpananKegiatan(File('${folder.path}/kegiatan.json'));
+  final pengaturan = Pengaturan(File('${folder.path}/pengaturan.json'));
+  await pengaturan.muat();
   runApp(PaDayFlowApp(
-      simpanan: simpanan, pekerjaan: pekerjaan, kegiatan: kegiatan));
+      simpanan: simpanan,
+      pekerjaan: pekerjaan,
+      kegiatan: kegiatan,
+      pengaturan: pengaturan));
 }
 
 class PaDayFlowApp extends StatelessWidget {
   const PaDayFlowApp({super.key, required this.simpanan,
       required this.pekerjaan,
-      required this.kegiatan});
+      required this.kegiatan,
+      required this.pengaturan});
 
   final SimpananCatatan simpanan;
   final SimpananPekerjaan pekerjaan;
   final SimpananKegiatan kegiatan;
+  final Pengaturan pengaturan;
+
+  static ThemeData _tema(Brightness terang) => ThemeData(
+        colorSchemeSeed: const Color(0xFF1565C0),
+        brightness: terang,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1565C0),
+          foregroundColor: Colors.white,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(filled: true),
+      );
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'PaDayFlow',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF1565C0)),
-      darkTheme: ThemeData(
-          colorSchemeSeed: const Color(0xFF1565C0),
-          brightness: Brightness.dark),
+      theme: _tema(Brightness.light),
+      darkTheme: _tema(Brightness.dark),
+      builder: (context, anak) =>
+          KunciAplikasi(pengaturan: pengaturan, child: anak!),
       locale: const Locale('id'),
       supportedLocales: const [Locale('id')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: HalamanUtama(
-          simpanan: simpanan, pekerjaan: pekerjaan, kegiatan: kegiatan),
+          simpanan: simpanan,
+          pekerjaan: pekerjaan,
+          kegiatan: kegiatan,
+          pengaturan: pengaturan),
     );
   }
 }
@@ -54,19 +77,27 @@ class PaDayFlowApp extends StatelessWidget {
 class HalamanUtama extends StatefulWidget {
   const HalamanUtama({super.key, required this.simpanan,
       required this.pekerjaan,
-      required this.kegiatan});
+      required this.kegiatan,
+      required this.pengaturan});
 
   final SimpananCatatan simpanan;
   final SimpananPekerjaan pekerjaan;
   final SimpananKegiatan kegiatan;
+  final Pengaturan pengaturan;
 
   @override
   State<HalamanUtama> createState() => _HalamanUtamaState();
 }
 
-class _HalamanUtamaState extends State<HalamanUtama> {
+class _HalamanUtamaState extends State<HalamanUtama>
+    with WidgetsBindingObserver {
   int _indeks = 0;
-  final _pengingat = Pengingat();
+  late final _pengingat = Pengingat(
+    kegiatan: widget.kegiatan,
+    pekerjaan: widget.pekerjaan,
+    catatan: widget.simpanan,
+    pengaturan: widget.pengaturan,
+  );
   int _pemulihan = 0;
 
   static const _menu = [
@@ -77,36 +108,74 @@ class _HalamanUtamaState extends State<HalamanUtama> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _pengingat.sinkron();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Jadwal pengingat berulang diisi ulang tiap aplikasi dibuka kembali.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _pengingat.sinkron();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final menu = _menu[_indeks];
+    final cadangan = MenuCadangan(
+      catatan: widget.simpanan,
+      pekerjaan: widget.pekerjaan,
+      kegiatan: widget.kegiatan,
+      pengingat: _pengingat,
+      pengaturan: widget.pengaturan,
+      selesaiPulih: () {
+        if (mounted) setState(() => _pemulihan++);
+      },
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(_indeks == 0 ? 'PaDayFlow' : menu.judul),
         actions: [
           // Hanya di Beranda, agar halaman daftar tidak menimpa hasil pulihan.
-          if (_indeks == 0)
-            MenuCadangan(
-              catatan: widget.simpanan,
-              pekerjaan: widget.pekerjaan,
-              kegiatan: widget.kegiatan,
-              pengingat: _pengingat,
-              selesaiPulih: () {
-                if (mounted) setState(() => _pemulihan++);
-              },
+          if (_indeks == 0) ...[
+            IconButton(
+              tooltip: 'Kalender',
+              icon: const Icon(Icons.calendar_month),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => HalamanKalender(
+                    kegiatan: widget.kegiatan,
+                    pekerjaan: widget.pekerjaan,
+                  ),
+                ),
+              ),
             ),
+            cadangan,
+          ],
         ],
       ),
       body: switch (_indeks) {
         1 => HalamanKegiatan(
             simpanan: widget.kegiatan, pengingat: _pengingat),
-        2 => HalamanPekerjaan(simpanan: widget.pekerjaan),
+        2 => HalamanPekerjaan(
+            simpanan: widget.pekerjaan, pengingat: _pengingat),
         3 => HalamanCatatan(simpanan: widget.simpanan),
         _ => HalamanBeranda(
             key: ValueKey(_pemulihan),
             catatan: widget.simpanan,
             pekerjaan: widget.pekerjaan,
             kegiatan: widget.kegiatan,
+            pengaturan: widget.pengaturan,
             bukaMenu: (i) => setState(() => _indeks = i),
+            cadangkan: () => cadangan.cadangkan(ScaffoldMessenger.of(context)),
           ),
       },
       bottomNavigationBar: NavigationBar(

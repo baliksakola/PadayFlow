@@ -3,12 +3,17 @@ import 'package:flutter/material.dart';
 import 'catatan.dart';
 import 'kegiatan.dart';
 import 'pekerjaan.dart';
+import 'pengaturan.dart';
 
-List<Kegiatan> kegiatanHariIni(List<Kegiatan> semua, DateTime sekarang) =>
-    semua
-        .where((k) => DateUtils.isSameDay(k.waktu, sekarang))
-        .toList()
-      ..sort((a, b) => a.waktu.compareTo(b.waktu));
+/// Kegiatan pada tanggal [hari] beserta jamnya, termasuk yang berulang.
+List<(Kegiatan, DateTime)> kegiatanPada(List<Kegiatan> semua, DateTime hari) {
+  final hasil = <(Kegiatan, DateTime)>[];
+  for (final k in semua) {
+    final w = k.padaHari(hari);
+    if (w != null) hasil.add((k, w));
+  }
+  return hasil..sort((a, b) => a.$2.compareTo(b.$2));
+}
 
 /// Belum selesai dan bertenggat paling lambat 7 hari lagi, termasuk terlambat.
 List<Pekerjaan> pekerjaanMendesak(List<Pekerjaan> semua, DateTime sekarang) {
@@ -25,8 +30,13 @@ class HalamanBeranda extends StatefulWidget {
     required this.catatan,
     required this.pekerjaan,
     required this.kegiatan,
+    required this.pengaturan,
     required this.bukaMenu,
+    required this.cadangkan,
   });
+
+  final Pengaturan pengaturan;
+  final VoidCallback cadangkan;
 
   final SimpananCatatan catatan;
   final SimpananPekerjaan pekerjaan;
@@ -109,17 +119,32 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
               child: Text(l.formatFullDate(sekarang),
                   style: Theme.of(context).textTheme.titleLarge),
             ),
+            if (perluCadangan(
+                widget.pengaturan,
+                kegiatan.isNotEmpty ||
+                    pekerjaan.isNotEmpty ||
+                    catatan.isNotEmpty,
+                sekarang))
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: ListTile(
+                  leading: const Icon(Icons.backup_outlined),
+                  title: const Text('Sudah waktunya mencadangkan data'),
+                  subtitle: const Text('Ketuk untuk menyimpan cadangan.'),
+                  onTap: widget.cadangkan,
+                ),
+              ),
             _bagian(
               'Kegiatan hari ini',
               Icons.event_outlined,
               1,
               'Tidak ada kegiatan hari ini.',
               [
-                for (final k in kegiatanHariIni(kegiatan, sekarang))
+                for (final (k, w) in kegiatanPada(kegiatan, sekarang))
                   (
                     k.judul,
                     [
-                      l.formatTimeOfDay(TimeOfDay.fromDateTime(k.waktu),
+                      l.formatTimeOfDay(TimeOfDay.fromDateTime(w),
                           alwaysUse24HourFormat: true),
                       k.tempat,
                     ].where((t) => t.isNotEmpty).join(' • '),

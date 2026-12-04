@@ -61,15 +61,12 @@ class _HalamanKegiatanState extends State<HalamanKegiatan> {
           const SnackBar(content: Text('Gagal menyimpan kegiatan.')));
       return;
     }
-    String? pesan;
-    try {
-      if (hasil.kegiatan != null) {
-        pesan = await widget.pengingat.pasang(hasil.kegiatan!);
-      } else {
-        await widget.pengingat.batalkan(lama!.id);
+    var pesan = await widget.pengingat.sinkron();
+    final k = hasil.kegiatan;
+    if (k != null && k.ulang == Ulang.tidak && k.waktuIngat != null) {
+      if (!k.waktuIngat!.isAfter(DateTime.now())) {
+        pesan = 'Waktu pengingat sudah lewat, jadi tidak dipasang.';
       }
-    } catch (_) {
-      pesan = 'Kegiatan tersimpan, tetapi pengingat gagal diatur.';
     }
     if (pesan != null) {
       pesanLayar.showSnackBar(SnackBar(content: Text(pesan)));
@@ -101,14 +98,16 @@ class _HalamanKegiatanState extends State<HalamanKegiatan> {
               itemCount: tampil.length,
               itemBuilder: (_, i) {
                 final k = tampil[i];
-                final lewat = k.waktu.isBefore(sekarang);
+                final berikut = k.berikutnya(sekarang);
+                final lewat = berikut.isBefore(sekarang);
                 return Opacity(
                   opacity: lewat ? 0.5 : 1,
                   child: ListTile(
                     leading: const Icon(Icons.event_outlined),
                     title: Text(k.judul),
                     subtitle: Text([
-                      _waktu(context, k.waktu),
+                      _waktu(context, berikut),
+                      if (k.ulang != Ulang.tidak) k.ulang.label,
                       k.tempat,
                       if (lewat) 'Sudah lewat',
                     ].where((t) => t.isNotEmpty).join(' • ')),
@@ -148,6 +147,8 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
   late DateTime _saat = _awal;
   late int? _ingat = widget.lama == null ? 30 : widget.lama!.ingatMenit;
 
+  late Ulang _ulang = widget.lama?.ulang ?? Ulang.tidak;
+
   static DateTime _jamBerikutnya() {
     final s = DateTime.now();
     return DateTime(s.year, s.month, s.day, s.hour + 2);
@@ -166,6 +167,7 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
       _tempat.text != (widget.lama?.tempat ?? '') ||
       _ket.text != (widget.lama?.keterangan ?? '') ||
       _saat != _awal ||
+      _ulang != (widget.lama?.ulang ?? Ulang.tidak) ||
       _ingat != (widget.lama == null ? 30 : widget.lama!.ingatMenit);
 
   void _simpan() {
@@ -185,6 +187,7 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
         tempat: _tempat.text.trim(),
         keterangan: _ket.text.trim(),
         ingatMenit: _ingat,
+        ulang: _ulang,
       )),
     );
   }
@@ -302,6 +305,22 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Keterangan'),
             ),
+            const SizedBox(height: 12),
+            const Text('Ulangi'),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final u in Ulang.values)
+                  ChoiceChip(
+                    label: Text(u.label),
+                    selected: _ulang == u,
+                    onSelected: (_) => setState(() => _ulang = u),
+                  ),
+              ],
+            ),
+            if (_ulang != Ulang.tidak)
+              const Text('Tanggal di atas adalah kejadian pertama. '
+                  'Mengubah atau menghapus berlaku untuk semua pengulangan.'),
             const SizedBox(height: 12),
             const Text('Ingatkan sebelumnya'),
             Wrap(

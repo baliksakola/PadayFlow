@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'pekerjaan.dart';
+import 'pengingat.dart';
 
 String _tanggal(BuildContext context, DateTime t) =>
     MaterialLocalizations.of(context).formatMediumDate(t);
 
 class HalamanPekerjaan extends StatefulWidget {
-  const HalamanPekerjaan({super.key, required this.simpanan});
+  const HalamanPekerjaan(
+      {super.key, required this.simpanan, required this.pengingat});
+
+  final Pengingat pengingat;
 
   final SimpananPekerjaan simpanan;
 
@@ -39,6 +43,11 @@ class _HalamanPekerjaanState extends State<HalamanPekerjaan> {
     setState(() => _semua = baru);
     try {
       await widget.simpanan.simpan(baru);
+      final pesan = await widget.pengingat.sinkron();
+      if (pesan != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(pesan)));
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -116,6 +125,12 @@ class _HalamanPekerjaanState extends State<HalamanPekerjaan> {
                                   : x,
                           ]),
                         ),
+                        trailing: Icon(Icons.flag,
+                            color: switch (p.prioritas) {
+                              Prioritas.tinggi => Colors.red,
+                              Prioritas.sedang => Colors.orange,
+                              Prioritas.rendah => Colors.green,
+                            }),
                         title: Text(
                           p.judul,
                           style: selesai
@@ -166,6 +181,7 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
   late DateTime? _tenggat = widget.lama?.tenggat;
   late Prioritas _prioritas = widget.lama?.prioritas ?? Prioritas.sedang;
   late Status _status = widget.lama?.status ?? Status.belum;
+  late bool _ingat = widget.lama?.ingat ?? true;
 
   @override
   void dispose() {
@@ -179,7 +195,8 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
       _ket.text != (widget.lama?.keterangan ?? '') ||
       _tenggat != widget.lama?.tenggat ||
       _prioritas != (widget.lama?.prioritas ?? Prioritas.sedang) ||
-      _status != (widget.lama?.status ?? Status.belum);
+      _status != (widget.lama?.status ?? Status.belum) ||
+      _ingat != (widget.lama?.ingat ?? true);
 
   void _simpan() {
     final judul = _judul.text.trim();
@@ -198,6 +215,7 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
         tenggat: _tenggat,
         prioritas: _prioritas,
         status: _status,
+        ingat: _ingat,
       )),
     );
   }
@@ -295,6 +313,14 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
                       onPressed: () => setState(() => _tenggat = null),
                     ),
             ),
+            if (_tenggat != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ingatkan tenggat'),
+                subtitle: const Text('Pukul 07.00, sehari sebelum dan hari-H'),
+                value: _ingat,
+                onChanged: (v) => setState(() => _ingat = v),
+              ),
             const Text('Prioritas'),
             Wrap(
               spacing: 8,

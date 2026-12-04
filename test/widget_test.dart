@@ -7,6 +7,8 @@ import 'package:padayflow/halaman_beranda.dart';
 import 'package:padayflow/kegiatan.dart';
 import 'package:padayflow/main.dart';
 import 'package:padayflow/pekerjaan.dart';
+import 'package:padayflow/pengaturan.dart';
+import 'package:padayflow/pengingat.dart';
 
 Catatan buat(String id, String judul,
         {bool sematkan = false, String kategori = ''}) =>
@@ -73,12 +75,12 @@ void main() {
         ['telat', 'pas']);
     Kegiatan k(int id, DateTime w) => Kegiatan(id: id, judul: '$id', waktu: w);
     expect(
-        kegiatanHariIni([
+        kegiatanPada([
           k(1, DateTime(2026, 1, 10, 15)),
           k(2, DateTime(2026, 1, 11)),
           k(3, DateTime(2026, 1, 10, 7)),
         ], sekarang)
-            .map((e) => e.id),
+            .map((e) => e.$1.id),
         [3, 1]);
   });
 
@@ -98,12 +100,66 @@ void main() {
     }
   });
 
+  test('pengulangan kegiatan', () {
+    Kegiatan k(Ulang u, DateTime w) =>
+        Kegiatan(id: 1, judul: 'k', waktu: w, ulang: u, ingatMenit: 10);
+    final bulanan = k(Ulang.bulanan, DateTime(2026, 1, 31, 8));
+    expect(bulanan.kejadian(DateTime(2026)).take(3), [
+      DateTime(2026, 1, 31, 8),
+      DateTime(2026, 2, 28, 8),
+      DateTime(2026, 3, 31, 8),
+    ]);
+    final mingguan = k(Ulang.mingguan, DateTime(2026, 1, 5, 7));
+    expect(mingguan.berikutnya(DateTime(2026, 1, 6)), DateTime(2026, 1, 12, 7));
+    expect(mingguan.padaHari(DateTime(2026, 1, 19)), DateTime(2026, 1, 19, 7));
+    expect(mingguan.padaHari(DateTime(2026, 1, 20)), isNull);
+    expect(mingguan.padaHari(DateTime(2025, 12, 29)), isNull);
+    expect(Kegiatan.dariJson(mingguan.keJson().cast()).ulang, Ulang.mingguan);
+  });
+
+  test('rencana notifikasi dan pengingat cadangan', () {
+    final sekarang = DateTime(2026, 1, 10, 12);
+    final rencana = susunNotifikasi(
+      [
+        Kegiatan(
+            id: 1,
+            judul: 'harian',
+            waktu: DateTime(2026, 1, 1, 8),
+            ulang: Ulang.harian,
+            ingatMenit: 0),
+      ],
+      [
+        Pekerjaan(id: 'p', judul: 'tugas', tenggat: DateTime(2026, 1, 12)),
+        Pekerjaan(
+            id: 'q',
+            judul: 'selesai',
+            tenggat: DateTime(2026, 1, 12),
+            status: Status.selesai),
+      ],
+      DateTime(2026, 1, 15, 19),
+      sekarang,
+    );
+    expect(rencana.where((r) => r.judul == 'harian').length, 30);
+    expect(rencana.first.saat, DateTime(2026, 1, 11, 7));
+    expect(rencana.where((r) => r.judul.contains('tugas')).length, 2);
+    expect(rencana.where((r) => r.judul.contains('selesai')), isEmpty);
+    expect(rencana.where((r) => r.judul.contains('Cadangkan')).length, 1);
+    expect(rencana.every((r) => r.saat.isAfter(sekarang)), isTrue);
+
+    final p = Pengaturan(File('x'))..mulai = DateTime(2026, 1, 1);
+    expect(perluCadangan(p, true, sekarang), isTrue);
+    expect(perluCadangan(p, false, sekarang), isFalse);
+    p.cadanganTerakhir = DateTime(2026, 1, 9);
+    expect(perluCadangan(p, true, sekarang), isFalse);
+  });
+
   testWidgets('menu bawah berpindah halaman', (tester) async {
     await tester.pumpWidget(
         PaDayFlowApp(
       simpanan: SimpananCatatan(File('tidak-ada.json')),
       pekerjaan: SimpananPekerjaan(File('tidak-ada-2.json')),
       kegiatan: SimpananKegiatan(File('tidak-ada-3.json')),
+      pengaturan: Pengaturan(File('tidak-ada-4.json')),
     ));
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('PaDayFlow'), findsOneWidget);
