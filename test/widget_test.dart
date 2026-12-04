@@ -1,13 +1,47 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:padayflow/catatan.dart';
 import 'package:padayflow/main.dart';
 
-void main() {
-  testWidgets('menu bawah berpindah halaman', (tester) async {
-    await tester.pumpWidget(const PaDayFlowApp());
-    expect(find.text('Beranda'), findsNWidgets(2));
+Catatan buat(String id, String judul,
+        {bool sematkan = false, String kategori = ''}) =>
+    Catatan(
+      id: id,
+      judul: judul,
+      isi: '',
+      kategori: kategori,
+      disematkan: sematkan,
+      diubah: DateTime(2026, 1, int.parse(id)),
+    );
 
-    await tester.tap(find.text('Catatan'));
+void main() {
+  test('pencarian, kategori, dan urutan sematan', () {
+    final semua = [
+      buat('1', 'Rapat guru', sematkan: true),
+      buat('2', 'Belanja', kategori: 'Rumah'),
+      buat('3', 'Rapat wali'),
+    ];
+    expect(saringCatatan(semua, 'RAPAT', null).map((c) => c.id), ['1', '3']);
+    expect(saringCatatan(semua, '', 'Rumah').single.id, '2');
+  });
+
+  test('catatan tersimpan dan terbaca kembali', () async {
+    final folder = await Directory.systemTemp.createTemp();
+    addTearDown(() => folder.delete(recursive: true));
+    final simpanan = SimpananCatatan(File('${folder.path}/c.json'));
+    expect(await simpanan.muat(), isEmpty);
+    await simpanan.simpan([buat('1', 'Satu', sematkan: true)]);
+    await simpanan.simpan([buat('2', 'Dua')]);
+    expect((await simpanan.muat()).single.judul, 'Dua');
+  });
+
+  testWidgets('menu bawah berpindah halaman', (tester) async {
+    await tester.pumpWidget(
+        PaDayFlowApp(simpanan: SimpananCatatan(File('tidak-ada.json'))));
+    expect(find.text('Beranda'), findsNWidgets(2));
+    await tester.tap(find.text('Kegiatan'));
     await tester.pumpAndSettle();
-    expect(find.text('Catatan'), findsNWidgets(2));
+    expect(find.text('Kegiatan'), findsNWidgets(2));
   });
 }

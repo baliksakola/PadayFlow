@@ -1,9 +1,22 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
-void main() => runApp(const PaDayFlowApp());
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'catatan.dart';
+import 'halaman_catatan.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final folder = await getApplicationDocumentsDirectory();
+  final simpanan = SimpananCatatan(File('${folder.path}/catatan.json'));
+  runApp(PaDayFlowApp(simpanan: simpanan));
+}
 
 class PaDayFlowApp extends StatelessWidget {
-  const PaDayFlowApp({super.key});
+  const PaDayFlowApp({super.key, required this.simpanan});
+
+  final SimpananCatatan simpanan;
 
   @override
   Widget build(BuildContext context) {
@@ -11,13 +24,15 @@ class PaDayFlowApp extends StatelessWidget {
       title: 'PaDayFlow',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: const Color(0xFF1565C0)),
-      home: const HalamanUtama(),
+      home: HalamanUtama(simpanan: simpanan),
     );
   }
 }
 
 class HalamanUtama extends StatefulWidget {
-  const HalamanUtama({super.key});
+  const HalamanUtama({super.key, required this.simpanan});
+
+  final SimpananCatatan simpanan;
 
   @override
   State<HalamanUtama> createState() => _HalamanUtamaState();
@@ -38,7 +53,9 @@ class _HalamanUtamaState extends State<HalamanUtama> {
     final menu = _menu[_indeks];
     return Scaffold(
       appBar: AppBar(title: Text(menu.judul)),
-      body: Center(
+      body: _indeks == 3
+          ? HalamanCatatan(simpanan: widget.simpanan)
+          : Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
