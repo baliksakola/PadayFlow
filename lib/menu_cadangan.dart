@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'cadangan.dart';
+import 'cadangan_otomatis.dart';
 import 'catatan.dart';
 import 'kegiatan.dart';
 import 'kunci.dart';
@@ -33,15 +35,27 @@ class MenuCadangan extends StatelessWidget {
   final Pengingat pengingat;
   final VoidCallback selesaiPulih;
 
-  Future<void> cadangkan(ScaffoldMessengerState layar) async {
-    try {
-      final isi = IsiCadangan(
+  Future<IsiCadangan> _kumpulkan() async => IsiCadangan(
         await catatan.muat(),
         await pekerjaan.muat(),
         await kegiatan.muat(),
         jadwal: await mengajar.jadwal.muat(),
         jurnal: await mengajar.jurnal.muat(),
       );
+
+  CadanganOtomatis get _otomatis => CadanganOtomatis(
+      Directory('${pengaturan.berkas.parent.path}/cadangan_otomatis'));
+
+  /// Dipanggil saat aplikasi dibuka atau ditinggalkan; kegagalan diabaikan.
+  Future<void> cadangkanOtomatis() async {
+    try {
+      await _otomatis.simpan(await _kumpulkan(), DateTime.now());
+    } catch (_) {}
+  }
+
+  Future<void> cadangkan(ScaffoldMessengerState layar) async {
+    try {
+      final isi = await _kumpulkan();
       final tanggal = DateTime.now().toIso8601String().substring(0, 10);
       final tujuan = await FilePicker.saveFile(
         fileName: 'PaDayFlow-cadangan-$tanggal.json',
@@ -75,6 +89,49 @@ class MenuCadangan extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
+    await _terapkan(context, isi);
+  }
+
+  Future<void> _pilihOtomatis(BuildContext context) async {
+    final layar = ScaffoldMessenger.of(context);
+    final daftar = await _otomatis.daftar();
+    if (!context.mounted) return;
+    if (daftar.isEmpty) {
+      layar.showSnackBar(
+          const SnackBar(content: Text('Belum ada cadangan otomatis.')));
+      return;
+    }
+    final pilih = await showDialog<File>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Cadangan otomatis'),
+        children: [
+          for (final f in daftar)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, f),
+              child: Text(MaterialLocalizations.of(c).formatFullDate(
+                  DateTime.parse(
+                      f.uri.pathSegments.last.replaceAll('.json', '')))),
+            ),
+        ],
+      ),
+    );
+    if (pilih == null) return;
+    final IsiCadangan isi;
+    try {
+      isi = IsiCadangan.dariTeks(await pilih.readAsString());
+    } catch (_) {
+      layar.showSnackBar(
+          const SnackBar(content: Text('Cadangan ini tidak bisa dibaca.')));
+      return;
+    }
+    if (context.mounted) await _terapkan(context, isi);
+  }
+
+  Future<void> _terapkan(BuildContext context, IsiCadangan isi) async {
+    final layar = ScaffoldMessenger.of(context);
+    void pesan(String teks) =>
+        layar.showSnackBar(SnackBar(content: Text(teks)));
 
     final ya = await showDialog<bool>(
       context: context,
@@ -146,6 +203,8 @@ class MenuCadangan extends StatelessWidget {
             cadangkan(layar);
           case 1:
             _pulihkan(context);
+          case 3:
+            _pilihOtomatis(context);
           default:
             _gantiKunci(layar);
         }
@@ -153,6 +212,8 @@ class MenuCadangan extends StatelessWidget {
       itemBuilder: (_) => [
         const PopupMenuItem(value: 0, child: Text('Cadangkan ke file')),
         const PopupMenuItem(value: 1, child: Text('Pulihkan dari file')),
+        const PopupMenuItem(
+            value: 3, child: Text('Pulihkan cadangan otomatis')),
         CheckedPopupMenuItem(
           value: 2,
           checked: pengaturan.kunci,

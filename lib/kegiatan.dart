@@ -29,7 +29,14 @@ class Kegiatan {
     this.keterangan = '',
     this.ingatMenit,
     this.ulang = Ulang.tidak,
+    this.lewati = const {},
   });
+
+  /// Tanggal (yyyy-mm-dd) yang dilewati pada kegiatan berulang.
+  final Set<String> lewati;
+
+  static String kunciTanggal(DateTime t) =>
+      t.toIso8601String().substring(0, 10);
 
   /// Juga dipakai sebagai id notifikasi (harus muat 32 bit).
   final int id;
@@ -71,7 +78,7 @@ class Kegiatan {
     }
     for (var i = 0;; i++) {
       final k = _ke(i);
-      if (!k.isBefore(dari)) yield k;
+      if (!k.isBefore(dari) && !lewati.contains(kunciTanggal(k))) yield k;
     }
   }
 
@@ -94,6 +101,7 @@ class Kegiatan {
         'keterangan': keterangan,
         'ingatMenit': ingatMenit,
         'ulang': ulang.name,
+        'lewati': lewati.toList(),
       };
 
   factory Kegiatan.dariJson(Map<String, dynamic> j) => Kegiatan(
@@ -104,6 +112,7 @@ class Kegiatan {
         keterangan: j['keterangan'] as String,
         ingatMenit: j['ingatMenit'] as int?,
         ulang: Ulang.values.byName(j['ulang'] as String? ?? 'tidak'),
+        lewati: {...(j['lewati'] as List<dynamic>? ?? const []).cast<String>()},
       );
 }
 

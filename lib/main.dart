@@ -11,6 +11,7 @@ import 'halaman_kalender.dart';
 import 'halaman_catatan.dart';
 import 'halaman_kegiatan.dart';
 import 'halaman_mengajar.dart';
+import 'halaman_pencarian.dart';
 import 'halaman_pekerjaan.dart';
 import 'kegiatan.dart';
 import 'kunci.dart';
@@ -151,7 +152,20 @@ class _HalamanUtamaState extends State<HalamanUtama>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _pengingat.sinkron();
+    _cadangan.cadangkanOtomatis();
   }
+
+  late final _cadangan = MenuCadangan(
+    catatan: widget.simpanan,
+    pekerjaan: widget.pekerjaan,
+    kegiatan: widget.kegiatan,
+    pengingat: _pengingat,
+    pengaturan: widget.pengaturan,
+    mengajar: widget.mengajar,
+    selesaiPulih: () {
+      if (mounted) setState(() => _pemulihan++);
+    },
+  );
 
   @override
   void dispose() {
@@ -164,22 +178,15 @@ class _HalamanUtamaState extends State<HalamanUtama>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _pengingat.sinkron();
+    if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.paused) {
+      _cadangan.cadangkanOtomatis();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final menu = _menu[_indeks];
-    final cadangan = MenuCadangan(
-      catatan: widget.simpanan,
-      pekerjaan: widget.pekerjaan,
-      kegiatan: widget.kegiatan,
-      pengingat: _pengingat,
-      pengaturan: widget.pengaturan,
-      mengajar: widget.mengajar,
-      selesaiPulih: () {
-        if (mounted) setState(() => _pemulihan++);
-      },
-    );
     return PopScope(
       canPop: _siapKeluar && _indeks == 0,
       onPopInvokedWithResult: (sudahKeluar, _) {
@@ -204,7 +211,22 @@ class _HalamanUtamaState extends State<HalamanUtama>
                 ),
               ),
             ),
-            cadangan,
+            IconButton(
+              tooltip: 'Cari',
+              icon: const Icon(Icons.search),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => HalamanPencarian(
+                    catatan: widget.simpanan,
+                    pekerjaan: widget.pekerjaan,
+                    kegiatan: widget.kegiatan,
+                    mengajar: widget.mengajar,
+                  ),
+                ),
+              ),
+            ),
+            _cadangan,
           ],
         ],
       ),
@@ -224,7 +246,7 @@ class _HalamanUtamaState extends State<HalamanUtama>
             pengaturan: widget.pengaturan,
             mengajar: widget.mengajar,
             bukaMenu: (i) => setState(() => _indeks = i),
-            cadangkan: () => cadangan.cadangkan(ScaffoldMessenger.of(context)),
+            cadangkan: () => _cadangan.cadangkan(ScaffoldMessenger.of(context)),
           ),
       },
       bottomNavigationBar: NavigationBar(

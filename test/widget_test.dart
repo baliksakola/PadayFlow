@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/cadangan.dart';
+import 'package:padayflow/cadangan_otomatis.dart';
+import 'package:padayflow/halaman_pencarian.dart';
 import 'package:padayflow/catatan.dart';
 import 'package:padayflow/halaman_beranda.dart';
 import 'package:padayflow/kegiatan.dart';
@@ -182,6 +184,54 @@ void main() {
         jurnal: []).keTeks());
     expect(baru.jadwal!.single.hari, 2);
     expect(baru.jurnal, isEmpty);
+  });
+
+  test('sub-tugas dan lewati satu kali', () {
+    final p = Pekerjaan(
+        id: 'p',
+        judul: 'P',
+        sub: const [SubTugas('a', selesai: true), SubTugas('b')]);
+    final balik = Pekerjaan.dariJson(p.keJson().cast());
+    expect(balik.kemajuan, '1/2');
+    expect(balik.denganStatus(Status.selesai).sub.length, 2);
+
+    final k = Kegiatan(
+        id: 1,
+        judul: 'rapat',
+        waktu: DateTime(2026, 1, 5, 8),
+        ulang: Ulang.mingguan,
+        lewati: {'2026-01-12'});
+    expect(k.padaHari(DateTime(2026, 1, 12)), isNull);
+    expect(k.berikutnya(DateTime(2026, 1, 6)), DateTime(2026, 1, 19, 8));
+    expect(Kegiatan.dariJson(k.keJson().cast()).lewati, k.lewati);
+  });
+
+  test('cadangan otomatis menyimpan 7 hari terakhir', () async {
+    final folder = await Directory.systemTemp.createTemp();
+    addTearDown(() => folder.delete(recursive: true));
+    final c = CadanganOtomatis(Directory('${folder.path}/oto'));
+    await c.simpan(IsiCadangan([], [], []), DateTime(2026, 1, 1));
+    expect(await c.daftar(), isEmpty);
+    for (var d = 1; d <= 9; d++) {
+      await c.simpan(
+          IsiCadangan([buat('1', 'x')], [], []), DateTime(2026, 1, d));
+    }
+    final daftar = await c.daftar();
+    expect(daftar.length, 7);
+    expect(daftar.first.path, endsWith('2026-01-09.json'));
+    expect(daftar.last.path, endsWith('2026-01-03.json'));
+  });
+
+  test('pencarian semua data', () {
+    final hasil = cariSemua(
+      'ALJABAR',
+      [buat('1', 'Soal aljabar')],
+      [Pekerjaan(id: 'p', judul: 'Koreksi', sub: const [SubTugas('aljabar')])],
+      [Kegiatan(id: 1, judul: 'Rapat', waktu: DateTime(2026))],
+      [Jurnal(id: 'j', tanggal: DateTime(2026), kelas: 'A', materi: 'Aljabar')],
+    );
+    expect(hasil.map((h) => h.jenis), ['Pekerjaan', 'Catatan', 'Jurnal']);
+    expect(cariSemua('  ', [buat('1', 'x')], [], [], []), isEmpty);
   });
 
   testWidgets('menu bawah berpindah halaman', (tester) async {

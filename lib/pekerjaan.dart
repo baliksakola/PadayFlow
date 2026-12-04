@@ -18,6 +18,13 @@ enum Status {
   final String label;
 }
 
+class SubTugas {
+  const SubTugas(this.judul, {this.selesai = false});
+
+  final String judul;
+  final bool selesai;
+}
+
 class Pekerjaan {
   Pekerjaan({
     required this.id,
@@ -27,7 +34,15 @@ class Pekerjaan {
     this.prioritas = Prioritas.sedang,
     this.status = Status.belum,
     this.ingat = true,
+    this.sub = const [],
   });
+
+  final List<SubTugas> sub;
+
+  /// "2/5", atau kosong bila tanpa sub-tugas.
+  String get kemajuan => sub.isEmpty
+      ? ''
+      : '${sub.where((s) => s.selesai).length}/${sub.length}';
 
   final String id;
   final String judul;
@@ -54,6 +69,7 @@ class Pekerjaan {
         prioritas: prioritas,
         status: baru,
         ingat: ingat,
+        sub: sub,
       );
 
   Map<String, Object?> keJson() => {
@@ -64,6 +80,9 @@ class Pekerjaan {
         'prioritas': prioritas.name,
         'status': status.name,
         'ingat': ingat,
+        'sub': [
+          for (final s in sub) {'judul': s.judul, 'selesai': s.selesai},
+        ],
       };
 
   factory Pekerjaan.dariJson(Map<String, dynamic> j) => Pekerjaan(
@@ -76,6 +95,11 @@ class Pekerjaan {
         prioritas: Prioritas.values.byName(j['prioritas'] as String),
         status: Status.values.byName(j['status'] as String),
         ingat: j['ingat'] as bool? ?? true,
+        sub: [
+          for (final s in j['sub'] as List<dynamic>? ?? const [])
+            SubTugas((s as Map<String, dynamic>)['judul'] as String,
+                selesai: s['selesai'] as bool),
+        ],
       );
 }
 

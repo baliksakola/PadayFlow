@@ -148,6 +148,28 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
   late int? _ingat = widget.lama == null ? 30 : widget.lama!.ingatMenit;
 
   late Ulang _ulang = widget.lama?.ulang ?? Ulang.tidak;
+  late final Set<String> _lewatiAwal = widget.lama?.lewati ?? const {};
+  late Set<String> _lewati = _lewatiAwal;
+
+  Future<void> _pilihLewati() async {
+    final k = Kegiatan(
+        id: 0, judul: '', waktu: _saat, ulang: _ulang, lewati: _lewati);
+    final hariIni = DateUtils.dateOnly(DateTime.now());
+    final awal = DateUtils.dateOnly(_saat);
+    final berikut = DateUtils.dateOnly(
+        k.kejadian(hariIni.isAfter(awal) ? hariIni : awal).first);
+    final t = await showDatePicker(
+      context: context,
+      helpText: 'Pilih tanggal yang dilewati',
+      initialDate: berikut,
+      firstDate: awal,
+      lastDate: DateTime(berikut.year + 2, 12, 31),
+      selectableDayPredicate: (h) => k.padaHari(h) != null,
+    );
+    if (t != null && mounted) {
+      setState(() => _lewati = {..._lewati, Kegiatan.kunciTanggal(t)});
+    }
+  }
 
   static DateTime _jamBerikutnya() {
     final s = DateTime.now();
@@ -168,6 +190,7 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
       _ket.text != (widget.lama?.keterangan ?? '') ||
       _saat != _awal ||
       _ulang != (widget.lama?.ulang ?? Ulang.tidak) ||
+      !identical(_lewati, _lewatiAwal) ||
       _ingat != (widget.lama == null ? 30 : widget.lama!.ingatMenit);
 
   void _simpan() {
@@ -188,6 +211,7 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
         keterangan: _ket.text.trim(),
         ingatMenit: _ingat,
         ulang: _ulang,
+        lewati: _ulang == Ulang.tidak ? const {} : _lewati,
       )),
     );
   }
@@ -321,6 +345,24 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
             if (_ulang != Ulang.tidak)
               const Text('Tanggal di atas adalah kejadian pertama. '
                   'Mengubah atau menghapus berlaku untuk semua pengulangan.'),
+            if (_ulang != Ulang.tidak) ...[
+              OutlinedButton.icon(
+                onPressed: _pilihLewati,
+                icon: const Icon(Icons.event_busy),
+                label: const Text('Lewati satu tanggal'),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final d in _lewati.toList()..sort())
+                    InputChip(
+                      label: Text('Dilewati ${l.formatMediumDate(DateTime.parse(d))}'),
+                      onDeleted: () =>
+                          setState(() => _lewati = {..._lewati}..remove(d)),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             const Text('Ingatkan sebelumnya'),
             Wrap(

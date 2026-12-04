@@ -141,6 +141,7 @@ class _HalamanPekerjaanState extends State<HalamanPekerjaan> {
                         subtitle: Text(
                           [
                             p.status.label,
+                            if (p.sub.isNotEmpty) 'Sub-tugas ${p.kemajuan}',
                             'Prioritas ${p.prioritas.label}',
                             if (p.tenggat != null)
                               _tanggal(context, p.tenggat!),
@@ -182,11 +183,22 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
   late Prioritas _prioritas = widget.lama?.prioritas ?? Prioritas.sedang;
   late Status _status = widget.lama?.status ?? Status.belum;
   late bool _ingat = widget.lama?.ingat ?? true;
+  late List<SubTugas> _sub = [...?widget.lama?.sub];
+  final _subBaru = TextEditingController();
+  late final List<SubTugas> _subAwal = _sub;
+
+  void _tambahSub() {
+    final judul = _subBaru.text.trim();
+    if (judul.isEmpty) return;
+    setState(() => _sub = [..._sub, SubTugas(judul)]);
+    _subBaru.clear();
+  }
 
   @override
   void dispose() {
     _judul.dispose();
     _ket.dispose();
+    _subBaru.dispose();
     super.dispose();
   }
 
@@ -196,7 +208,9 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
       _tenggat != widget.lama?.tenggat ||
       _prioritas != (widget.lama?.prioritas ?? Prioritas.sedang) ||
       _status != (widget.lama?.status ?? Status.belum) ||
-      _ingat != (widget.lama?.ingat ?? true);
+      _ingat != (widget.lama?.ingat ?? true) ||
+      _subBaru.text.trim().isNotEmpty ||
+      !identical(_sub, _subAwal);
 
   void _simpan() {
     final judul = _judul.text.trim();
@@ -205,6 +219,7 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
           .showSnackBar(const SnackBar(content: Text('Judul wajib diisi.')));
       return;
     }
+    _tambahSub(); // yang sudah diketik tetapi belum ditambahkan
     Navigator.pop(
       context,
       HasilPekerjaan(Pekerjaan(
@@ -216,6 +231,7 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
         prioritas: _prioritas,
         status: _status,
         ingat: _ingat,
+        sub: _sub,
       )),
     );
   }
@@ -297,6 +313,42 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
               maxLines: null,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Keterangan'),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text('Sub-tugas'),
+            ),
+            for (final (i, s) in _sub.indexed)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: s.selesai,
+                title: Text(s.judul),
+                onChanged: (v) => setState(() => _sub = [
+                      for (final (n, x) in _sub.indexed)
+                        n == i ? SubTugas(x.judul, selesai: v!) : x,
+                    ]),
+                secondary: IconButton(
+                  tooltip: 'Hapus sub-tugas',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _sub = [
+                        for (final (n, x) in _sub.indexed)
+                          if (n != i) x,
+                      ]),
+                ),
+              ),
+            TextField(
+              controller: _subBaru,
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => _tambahSub(),
+              decoration: InputDecoration(
+                labelText: 'Tambah sub-tugas',
+                suffixIcon: IconButton(
+                  tooltip: 'Tambah',
+                  icon: const Icon(Icons.add),
+                  onPressed: _tambahSub,
+                ),
+              ),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
