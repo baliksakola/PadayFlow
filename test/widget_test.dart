@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:padayflow/cadangan.dart';
 import 'package:padayflow/catatan.dart';
 import 'package:padayflow/halaman_beranda.dart';
 import 'package:padayflow/kegiatan.dart';
@@ -79,6 +80,22 @@ void main() {
         ], sekarang)
             .map((e) => e.id),
         [3, 1]);
+  });
+
+  test('cadangan bisa dipulihkan dan berkas asing ditolak', () {
+    final teks = IsiCadangan(
+      [buat('1', 'Satu')],
+      [Pekerjaan(id: 'p', judul: 'P')],
+      [Kegiatan(id: 7, judul: 'K', waktu: DateTime(2026, 2, 1, 9))],
+    ).keTeks();
+    final isi = IsiCadangan.dariTeks(teks);
+    expect(isi.catatan.single.judul, 'Satu');
+    expect(isi.pekerjaan.single.id, 'p');
+    expect(isi.kegiatan.single.id, 7);
+    for (final rusak in ['bukan json', '[]', '{"aplikasi":"lain"}',
+      '{"aplikasi":"PaDayFlow","versi":1,"catatan":[{}]}']) {
+      expect(() => IsiCadangan.dariTeks(rusak), throwsFormatException);
+    }
   });
 
   testWidgets('menu bawah berpindah halaman', (tester) async {

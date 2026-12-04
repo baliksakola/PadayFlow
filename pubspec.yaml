@@ -1,7 +1,7 @@
 name: padayflow
 description: Pengelola kegiatan, pekerjaan, dan catatan penting.
 publish_to: none
-version: 1.0.0+5
+version: 1.1.0+6
 
 environment:
   sdk: ^3.5.0
@@ -12,6 +12,7 @@ dependencies:
 
   flutter_localizations:
     sdk: flutter
+  file_picker: ^13.4.1
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.0
   path_provider: ^2.1.4

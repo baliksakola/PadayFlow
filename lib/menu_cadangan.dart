@@ -1,0 +1,136 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import 'cadangan.dart';
+import 'catatan.dart';
+import 'kegiatan.dart';
+import 'pekerjaan.dart';
+import 'pengingat.dart';
+
+class MenuCadangan extends StatelessWidget {
+  const MenuCadangan({
+    super.key,
+    required this.catatan,
+    required this.pekerjaan,
+    required this.kegiatan,
+    required this.pengingat,
+    required this.selesaiPulih,
+  });
+
+  final SimpananCatatan catatan;
+  final SimpananPekerjaan pekerjaan;
+  final SimpananKegiatan kegiatan;
+  final Pengingat pengingat;
+  final VoidCallback selesaiPulih;
+
+  Future<void> _cadangkan(ScaffoldMessengerState layar) async {
+    try {
+      final isi = IsiCadangan(
+        await catatan.muat(),
+        await pekerjaan.muat(),
+        await kegiatan.muat(),
+      );
+      final tanggal = DateTime.now().toIso8601String().substring(0, 10);
+      final tujuan = await FilePicker.saveFile(
+        fileName: 'PaDayFlow-cadangan-$tanggal.json',
+        bytes: utf8.encode(isi.keTeks()),
+        mimeType: 'application/json',
+      );
+      if (tujuan == null) return; // dibatalkan
+      layar.showSnackBar(
+          const SnackBar(content: Text('Cadangan tersimpan.')));
+    } catch (_) {
+      layar.showSnackBar(
+          const SnackBar(content: Text('Gagal membuat cadangan.')));
+    }
+  }
+
+  Future<void> _pulihkan(BuildContext context) async {
+    final layar = ScaffoldMessenger.of(context);
+    void pesan(String teks) =>
+        layar.showSnackBar(SnackBar(content: Text(teks)));
+
+    final IsiCadangan isi;
+    try {
+      final berkas = await FilePicker.pickFile();
+      if (berkas == null) return;
+      isi = IsiCadangan.dariTeks(utf8.decode(await berkas.readAsBytes()));
+    } catch (_) {
+      pesan('Berkas bukan cadangan PaDayFlow yang utuh.');
+      return;
+    }
+    if (!context.mounted) return;
+
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Pulihkan cadangan?'),
+        content: Text(
+          'Semua data di HP akan DIGANTI dengan isi cadangan: '
+          '${isi.kegiatan.length} kegiatan, '
+          '${isi.pekerjaan.length} pekerjaan, '
+          '${isi.catatan.length} catatan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Ganti data'),
+          ),
+        ],
+      ),
+    );
+    if (ya != true) return;
+
+    final List<Kegiatan> lama;
+    try {
+      lama = await kegiatan.muat().catchError((_) => <Kegiatan>[]);
+      await catatan.simpan(isi.catatan);
+      await pekerjaan.simpan(isi.pekerjaan);
+      await kegiatan.simpan(isi.kegiatan);
+    } catch (_) {
+      pesan('Gagal memulihkan. Coba pulihkan sekali lagi.');
+      selesaiPulih();
+      return;
+    }
+    selesaiPulih();
+
+    // Pengingat lama dibatalkan, lalu yang masih akan datang dipasang lagi.
+    var gagal = false;
+    try {
+      for (final k in lama) {
+        await pengingat.batalkan(k.id);
+      }
+      for (final k in isi.kegiatan) {
+        final saat = k.waktuIngat;
+        if (saat != null && saat.isAfter(DateTime.now())) {
+          if (await pengingat.pasang(k) != null) gagal = true;
+        }
+      }
+    } catch (_) {
+      gagal = true;
+    }
+    pesan(gagal
+        ? 'Data dipulihkan, tetapi periksa izin dan pengingat kegiatan.'
+        : 'Data berhasil dipulihkan.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<bool>(
+      tooltip: 'Cadangan',
+      onSelected: (pulih) => pulih
+          ? _pulihkan(context)
+          : _cadangkan(ScaffoldMessenger.of(context)),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: false, child: Text('Cadangkan ke file')),
+        PopupMenuItem(value: true, child: Text('Pulihkan dari file')),
+      ],
+    );
+  }
+}

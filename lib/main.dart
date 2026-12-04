@@ -10,6 +10,7 @@ import 'halaman_catatan.dart';
 import 'halaman_kegiatan.dart';
 import 'halaman_pekerjaan.dart';
 import 'kegiatan.dart';
+import 'menu_cadangan.dart';
 import 'pekerjaan.dart';
 import 'pengingat.dart';
 
@@ -66,6 +67,7 @@ class HalamanUtama extends StatefulWidget {
 class _HalamanUtamaState extends State<HalamanUtama> {
   int _indeks = 0;
   final _pengingat = Pengingat();
+  int _pemulihan = 0;
 
   static const _menu = [
     (judul: 'Beranda', ikon: Icons.home_outlined),
@@ -78,13 +80,29 @@ class _HalamanUtamaState extends State<HalamanUtama> {
   Widget build(BuildContext context) {
     final menu = _menu[_indeks];
     return Scaffold(
-      appBar: AppBar(title: Text(_indeks == 0 ? 'PaDayFlow' : menu.judul)),
+      appBar: AppBar(
+        title: Text(_indeks == 0 ? 'PaDayFlow' : menu.judul),
+        actions: [
+          // Hanya di Beranda, agar halaman daftar tidak menimpa hasil pulihan.
+          if (_indeks == 0)
+            MenuCadangan(
+              catatan: widget.simpanan,
+              pekerjaan: widget.pekerjaan,
+              kegiatan: widget.kegiatan,
+              pengingat: _pengingat,
+              selesaiPulih: () {
+                if (mounted) setState(() => _pemulihan++);
+              },
+            ),
+        ],
+      ),
       body: switch (_indeks) {
         1 => HalamanKegiatan(
             simpanan: widget.kegiatan, pengingat: _pengingat),
         2 => HalamanPekerjaan(simpanan: widget.pekerjaan),
         3 => HalamanCatatan(simpanan: widget.simpanan),
         _ => HalamanBeranda(
+            key: ValueKey(_pemulihan),
             catatan: widget.simpanan,
             pekerjaan: widget.pekerjaan,
             kegiatan: widget.kegiatan,

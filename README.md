@@ -2,6 +2,7 @@
 
 Aplikasi Android untuk mengelola kegiatan, pekerjaan, dan catatan penting.
 Data disimpan di HP. Status: Beranda, Catatan, Pekerjaan, dan Kegiatan (dengan pengingat) sudah tersedia.
+Data bisa dicadangkan ke file dan dipulihkan lewat menu titik tiga di Beranda.
 Kunci tanda tangan diambil dari secrets `KEYSTORE_BASE64` dan `KEYSTORE_PASSWORD`.
 
 APK dibuat otomatis oleh GitHub Actions: tab **Actions** > **Build APK** >
