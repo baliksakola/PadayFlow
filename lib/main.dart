@@ -6,22 +6,30 @@ import 'package:path_provider/path_provider.dart';
 
 import 'catatan.dart';
 import 'halaman_catatan.dart';
+import 'halaman_kegiatan.dart';
 import 'halaman_pekerjaan.dart';
+import 'kegiatan.dart';
 import 'pekerjaan.dart';
+import 'pengingat.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final folder = await getApplicationDocumentsDirectory();
   final simpanan = SimpananCatatan(File('${folder.path}/catatan.json'));
   final pekerjaan = SimpananPekerjaan(File('${folder.path}/pekerjaan.json'));
-  runApp(PaDayFlowApp(simpanan: simpanan, pekerjaan: pekerjaan));
+  final kegiatan = SimpananKegiatan(File('${folder.path}/kegiatan.json'));
+  runApp(PaDayFlowApp(
+      simpanan: simpanan, pekerjaan: pekerjaan, kegiatan: kegiatan));
 }
 
 class PaDayFlowApp extends StatelessWidget {
-  const PaDayFlowApp({super.key, required this.simpanan, required this.pekerjaan});
+  const PaDayFlowApp({super.key, required this.simpanan,
+      required this.pekerjaan,
+      required this.kegiatan});
 
   final SimpananCatatan simpanan;
   final SimpananPekerjaan pekerjaan;
+  final SimpananKegiatan kegiatan;
 
   @override
   Widget build(BuildContext context) {
@@ -32,16 +40,20 @@ class PaDayFlowApp extends StatelessWidget {
       locale: const Locale('id'),
       supportedLocales: const [Locale('id')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: HalamanUtama(simpanan: simpanan, pekerjaan: pekerjaan),
+      home: HalamanUtama(
+          simpanan: simpanan, pekerjaan: pekerjaan, kegiatan: kegiatan),
     );
   }
 }
 
 class HalamanUtama extends StatefulWidget {
-  const HalamanUtama({super.key, required this.simpanan, required this.pekerjaan});
+  const HalamanUtama({super.key, required this.simpanan,
+      required this.pekerjaan,
+      required this.kegiatan});
 
   final SimpananCatatan simpanan;
   final SimpananPekerjaan pekerjaan;
+  final SimpananKegiatan kegiatan;
 
   @override
   State<HalamanUtama> createState() => _HalamanUtamaState();
@@ -49,6 +61,7 @@ class HalamanUtama extends StatefulWidget {
 
 class _HalamanUtamaState extends State<HalamanUtama> {
   int _indeks = 0;
+  final _pengingat = Pengingat();
 
   static const _menu = [
     (judul: 'Beranda', ikon: Icons.home_outlined),
@@ -66,7 +79,10 @@ class _HalamanUtamaState extends State<HalamanUtama> {
           ? HalamanCatatan(simpanan: widget.simpanan)
           : _indeks == 2
               ? HalamanPekerjaan(simpanan: widget.pekerjaan)
-              : Center(
+              : _indeks == 1
+                  ? HalamanKegiatan(
+                      simpanan: widget.kegiatan, pengingat: _pengingat)
+                  : Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

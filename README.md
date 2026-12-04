@@ -1,7 +1,7 @@
 # PaDayFlow
 
 Aplikasi Android untuk mengelola kegiatan, pekerjaan, dan catatan penting.
-Data disimpan di HP. Status: fitur Catatan dan Pekerjaan sudah tersedia.
+Data disimpan di HP. Status: fitur Catatan, Pekerjaan, dan Kegiatan (dengan pengingat) sudah tersedia.
 Kunci tanda tangan diambil dari secrets `KEYSTORE_BASE64` dan `KEYSTORE_PASSWORD`.
 
 APK dibuat otomatis oleh GitHub Actions: tab **Actions** > **Build APK** >

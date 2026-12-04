@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/catatan.dart';
+import 'package:padayflow/kegiatan.dart';
 import 'package:padayflow/main.dart';
 import 'package:padayflow/pekerjaan.dart';
 
@@ -48,11 +49,24 @@ void main() {
     expect(Pekerjaan.dariJson(b.keJson().cast()).tenggat, b.tenggat);
   });
 
+  test('urutan dan waktu pengingat kegiatan', () {
+    Kegiatan k(int id, int hari) =>
+        Kegiatan(id: id, judul: '$id', waktu: DateTime(2026, 1, hari, 8));
+    final urut = urutkanKegiatan(
+        [k(1, 1), k(2, 9), k(3, 5), k(4, 2)], DateTime(2026, 1, 3));
+    expect(urut.map((e) => e.id), [3, 2, 4, 1]);
+    final r = Kegiatan(
+        id: 5, judul: 'R', waktu: DateTime(2026, 1, 1, 8), ingatMenit: 30);
+    expect(r.waktuIngat, DateTime(2026, 1, 1, 7, 30));
+    expect(Kegiatan.dariJson(r.keJson().cast()).waktuIngat, r.waktuIngat);
+  });
+
   testWidgets('menu bawah berpindah halaman', (tester) async {
     await tester.pumpWidget(
         PaDayFlowApp(
       simpanan: SimpananCatatan(File('tidak-ada.json')),
       pekerjaan: SimpananPekerjaan(File('tidak-ada-2.json')),
+      kegiatan: SimpananKegiatan(File('tidak-ada-3.json')),
     ));
     expect(find.text('Beranda'), findsNWidgets(2));
     await tester.tap(find.text('Kegiatan'));
