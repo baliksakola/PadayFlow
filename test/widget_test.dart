@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/catatan.dart';
+import 'package:padayflow/halaman_beranda.dart';
 import 'package:padayflow/kegiatan.dart';
 import 'package:padayflow/main.dart';
 import 'package:padayflow/pekerjaan.dart';
@@ -61,6 +62,25 @@ void main() {
     expect(Kegiatan.dariJson(r.keJson().cast()).waktuIngat, r.waktuIngat);
   });
 
+  test('ringkasan beranda', () {
+    final sekarang = DateTime(2026, 1, 10, 12);
+    Pekerjaan p(String id, int hari) =>
+        Pekerjaan(id: id, judul: id, tenggat: DateTime(2026, 1, hari));
+    expect(
+        pekerjaanMendesak([p('jauh', 18), p('pas', 17), p('telat', 2)], sekarang)
+            .map((e) => e.id),
+        ['telat', 'pas']);
+    Kegiatan k(int id, DateTime w) => Kegiatan(id: id, judul: '$id', waktu: w);
+    expect(
+        kegiatanHariIni([
+          k(1, DateTime(2026, 1, 10, 15)),
+          k(2, DateTime(2026, 1, 11)),
+          k(3, DateTime(2026, 1, 10, 7)),
+        ], sekarang)
+            .map((e) => e.id),
+        [3, 1]);
+  });
+
   testWidgets('menu bawah berpindah halaman', (tester) async {
     await tester.pumpWidget(
         PaDayFlowApp(
@@ -68,7 +88,8 @@ void main() {
       pekerjaan: SimpananPekerjaan(File('tidak-ada-2.json')),
       kegiatan: SimpananKegiatan(File('tidak-ada-3.json')),
     ));
-    expect(find.text('Beranda'), findsNWidgets(2));
+    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('PaDayFlow'), findsOneWidget);
     await tester.tap(find.text('Kegiatan'));
     // Bukan pumpAndSettle: indikator memuat berputar terus saat tes.
     await tester.pump(const Duration(milliseconds: 500));

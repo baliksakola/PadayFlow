@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'catatan.dart';
+import 'halaman_beranda.dart';
 import 'halaman_catatan.dart';
 import 'halaman_kegiatan.dart';
 import 'halaman_pekerjaan.dart';
@@ -37,6 +38,9 @@ class PaDayFlowApp extends StatelessWidget {
       title: 'PaDayFlow',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: const Color(0xFF1565C0)),
+      darkTheme: ThemeData(
+          colorSchemeSeed: const Color(0xFF1565C0),
+          brightness: Brightness.dark),
       locale: const Locale('id'),
       supportedLocales: const [Locale('id')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -74,24 +78,19 @@ class _HalamanUtamaState extends State<HalamanUtama> {
   Widget build(BuildContext context) {
     final menu = _menu[_indeks];
     return Scaffold(
-      appBar: AppBar(title: Text(menu.judul)),
-      body: _indeks == 3
-          ? HalamanCatatan(simpanan: widget.simpanan)
-          : _indeks == 2
-              ? HalamanPekerjaan(simpanan: widget.pekerjaan)
-              : _indeks == 1
-                  ? HalamanKegiatan(
-                      simpanan: widget.kegiatan, pengingat: _pengingat)
-                  : Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(menu.ikon, size: 64),
-            const SizedBox(height: 12),
-            const Text('Fitur ini sedang dikerjakan.'),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: Text(_indeks == 0 ? 'PaDayFlow' : menu.judul)),
+      body: switch (_indeks) {
+        1 => HalamanKegiatan(
+            simpanan: widget.kegiatan, pengingat: _pengingat),
+        2 => HalamanPekerjaan(simpanan: widget.pekerjaan),
+        3 => HalamanCatatan(simpanan: widget.simpanan),
+        _ => HalamanBeranda(
+            catatan: widget.simpanan,
+            pekerjaan: widget.pekerjaan,
+            kegiatan: widget.kegiatan,
+            bukaMenu: (i) => setState(() => _indeks = i),
+          ),
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indeks,
         onDestinationSelected: (i) => setState(() => _indeks = i),
