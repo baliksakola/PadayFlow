@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'catatan.dart';
+import 'halaman_mengajar.dart';
 import 'kegiatan.dart';
+import 'mengajar.dart';
 import 'pekerjaan.dart';
 import 'pengaturan.dart';
 
@@ -24,6 +26,14 @@ List<Pekerjaan> pekerjaanMendesak(List<Pekerjaan> semua, DateTime sekarang) {
       !p.tenggat!.isAfter(batas)));
 }
 
+typedef _Data = (
+  List<Kegiatan>,
+  List<Pekerjaan>,
+  List<Catatan>,
+  List<SlotJadwal>,
+  List<Jurnal>
+);
+
 class HalamanBeranda extends StatefulWidget {
   const HalamanBeranda({
     super.key,
@@ -31,11 +41,13 @@ class HalamanBeranda extends StatefulWidget {
     required this.pekerjaan,
     required this.kegiatan,
     required this.pengaturan,
+    required this.mengajar,
     required this.bukaMenu,
     required this.cadangkan,
   });
 
   final Pengaturan pengaturan;
+  final SimpananMengajar mengajar;
   final VoidCallback cadangkan;
 
   final SimpananCatatan catatan;
@@ -48,14 +60,78 @@ class HalamanBeranda extends StatefulWidget {
 }
 
 class _HalamanBerandaState extends State<HalamanBeranda> {
-  late final Future<(List<Kegiatan>, List<Pekerjaan>, List<Catatan>)> _data =
-      _muat();
+  late Future<_Data> _data = _muat();
 
-  Future<(List<Kegiatan>, List<Pekerjaan>, List<Catatan>)> _muat() async => (
+  Future<_Data> _muat() async => (
         await widget.kegiatan.muat(),
         await widget.pekerjaan.muat(),
         await widget.catatan.muat(),
+        await widget.mengajar.jadwal.muat(),
+        await widget.mengajar.jurnal.muat(),
       );
+
+  Future<void> _tulisJurnal(SlotJadwal slot) async {
+    final layar = ScaffoldMessenger.of(context);
+    final hasil = await Navigator.push<(Jurnal?,)>(
+      context,
+      MaterialPageRoute(builder: (_) => HalamanUbahJurnal(slot: slot)),
+    );
+    final baru = hasil?.$1;
+    if (baru == null) return;
+    try {
+      final semua = await widget.mengajar.jurnal.muat();
+      await widget.mengajar.jurnal.simpan([...semua, baru]);
+      layar.showSnackBar(const SnackBar(content: Text('Jurnal tersimpan.')));
+    } catch (_) {
+      layar.showSnackBar(
+          const SnackBar(content: Text('Gagal menyimpan jurnal.')));
+    }
+    if (mounted) {
+      setState(() {
+        _data = _muat();
+      });
+    }
+  }
+
+  Widget _mengajarHariIni(
+      List<SlotJadwal> jadwal, List<Jurnal> jurnal, DateTime sekarang) {
+    final hari = urutkanJadwal(
+        jadwal.where((s) => s.hari == sekarang.weekday));
+    bool terisi(SlotJadwal s) => jurnal.any((j) =>
+        j.kelas == s.kelas &&
+        j.jamKe == s.jamKe &&
+        DateUtils.isSameDay(j.tanggal, sekarang));
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.school_outlined),
+            title: const Text('Mengajar hari ini',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => widget.bukaMenu(4),
+          ),
+          if (hari.isEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text('Tidak ada jadwal mengajar.'),
+            ),
+          for (final s in hari)
+            ListTile(
+              title: Text(s.kelas),
+              subtitle: Text(s.waktu),
+              trailing: terisi(s)
+                  ? const Icon(Icons.check_circle, color: Colors.green)
+                  : const Text('Isi jurnal'),
+              onTap: terisi(s)
+                  ? () => widget.bukaMenu(4)
+                  : () => _tulisJurnal(s),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _bagian(String judul, IconData ikon, int menu, String kosong,
       List<(String, String)> isi) {
@@ -109,7 +185,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
         if (!hasil.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final (kegiatan, pekerjaan, catatan) = hasil.data!;
+        final (kegiatan, pekerjaan, catatan, jadwal, jurnal) = hasil.data!;
         final sekarang = DateTime.now();
         return ListView(
           padding: const EdgeInsets.all(12),
@@ -123,7 +199,8 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
                 widget.pengaturan,
                 kegiatan.isNotEmpty ||
                     pekerjaan.isNotEmpty ||
-                    catatan.isNotEmpty,
+                    catatan.isNotEmpty ||
+                    jurnal.isNotEmpty,
                 sekarang))
               Card(
                 color: Theme.of(context).colorScheme.errorContainer,
@@ -134,6 +211,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
                   onTap: widget.cadangkan,
                 ),
               ),
+            _mengajarHariIni(jadwal, jurnal, sekarang),
             _bagian(
               'Kegiatan hari ini',
               Icons.event_outlined,

@@ -2,10 +2,16 @@ import 'dart:convert';
 
 import 'catatan.dart';
 import 'kegiatan.dart';
+import 'mengajar.dart';
 import 'pekerjaan.dart';
 
 class IsiCadangan {
-  IsiCadangan(this.catatan, this.pekerjaan, this.kegiatan);
+  IsiCadangan(this.catatan, this.pekerjaan, this.kegiatan,
+      {this.jadwal, this.jurnal});
+
+  /// Null pada cadangan lama: data mengajar di HP tidak diganti.
+  final List<SlotJadwal>? jadwal;
+  final List<Jurnal>? jurnal;
 
   final List<Catatan> catatan;
   final List<Pekerjaan> pekerjaan;
@@ -17,6 +23,8 @@ class IsiCadangan {
         'catatan': [for (final c in catatan) c.keJson()],
         'pekerjaan': [for (final p in pekerjaan) p.keJson()],
         'kegiatan': [for (final k in kegiatan) k.keJson()],
+        if (jadwal != null) 'jadwal': [for (final s in jadwal!) s.keJson()],
+        if (jurnal != null) 'jurnal': [for (final j in jurnal!) j.keJson()],
       });
 
   /// Melempar [FormatException] bila bukan cadangan yang utuh, sehingga
@@ -35,6 +43,10 @@ class IsiCadangan {
         baca('catatan', Catatan.dariJson),
         baca('pekerjaan', Pekerjaan.dariJson),
         baca('kegiatan', Kegiatan.dariJson),
+        jadwal: j['jadwal'] == null
+            ? null
+            : baca('jadwal', SlotJadwal.dariJson),
+        jurnal: j['jurnal'] == null ? null : baca('jurnal', Jurnal.dariJson),
       );
     } on FormatException {
       rethrow;

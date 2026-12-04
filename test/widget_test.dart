@@ -6,6 +6,9 @@ import 'package:padayflow/cadangan.dart';
 import 'package:padayflow/catatan.dart';
 import 'package:padayflow/halaman_beranda.dart';
 import 'package:padayflow/kegiatan.dart';
+import 'package:padayflow/laporan.dart';
+import 'package:padayflow/mengajar.dart';
+import 'package:padayflow/simpanan.dart';
 import 'package:padayflow/main.dart';
 import 'package:padayflow/pekerjaan.dart';
 import 'package:padayflow/pengaturan.dart';
@@ -154,6 +157,33 @@ void main() {
     expect(perluCadangan(p, true, sekarang), isFalse);
   });
 
+  test('laporan jurnal PDF dan Excel', () async {
+    Jurnal j(String id, int hari, String kelas) => Jurnal(
+        id: id,
+        tanggal: DateTime(2026, 12, hari),
+        kelas: kelas,
+        materi: 'Aljabar “dasar” <x> & y — √');
+    final semua = [j('b', 7, 'A'), j('a', 1, 'A'), j('c', 8, 'A'), j('d', 2, 'B')];
+    final data = saringJurnal(
+        semua, DateTime(2026, 12, 1), DateTime(2026, 12, 7), 'A');
+    expect(data.map((e) => e.id), ['a', 'b']);
+    final pdf = await buatPdf(data, 'Guru', 'A', '01/12 - 07/12');
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+    final xlsx = buatXlsx(data, 'Guru', 'A', '01/12 - 07/12');
+    expect(String.fromCharCodes(xlsx.take(2)), 'PK');
+    expect(amanXml('<a&b>\u0001'), '&lt;a&amp;b&gt;');
+  });
+
+  test('cadangan lama tidak menghapus data mengajar', () {
+    final lama = IsiCadangan.dariTeks(IsiCadangan([], [], []).keTeks());
+    expect(lama.jurnal, isNull);
+    final baru = IsiCadangan.dariTeks(IsiCadangan([], [], [],
+        jadwal: [SlotJadwal(id: '1', hari: 2, kelas: 'A')],
+        jurnal: []).keTeks());
+    expect(baru.jadwal!.single.hari, 2);
+    expect(baru.jurnal, isEmpty);
+  });
+
   testWidgets('menu bawah berpindah halaman', (tester) async {
     await tester.pumpWidget(
         PaDayFlowApp(
@@ -161,6 +191,12 @@ void main() {
       pekerjaan: SimpananPekerjaan(File('tidak-ada-2.json')),
       kegiatan: SimpananKegiatan(File('tidak-ada-3.json')),
       pengaturan: Pengaturan(File('tidak-ada-4.json')),
+      mengajar: SimpananMengajar(
+        Simpanan(File('tidak-ada-5.json'),
+            dariJson: SlotJadwal.dariJson, keJson: (s) => s.keJson()),
+        Simpanan(File('tidak-ada-6.json'),
+            dariJson: Jurnal.dariJson, keJson: (j) => j.keJson()),
+      ),
     ));
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('PaDayFlow'), findsOneWidget);

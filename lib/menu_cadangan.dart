@@ -7,6 +7,7 @@ import 'cadangan.dart';
 import 'catatan.dart';
 import 'kegiatan.dart';
 import 'kunci.dart';
+import 'mengajar.dart';
 import 'pekerjaan.dart';
 import 'pengaturan.dart';
 import 'pengingat.dart';
@@ -19,10 +20,12 @@ class MenuCadangan extends StatelessWidget {
     required this.kegiatan,
     required this.pengingat,
     required this.pengaturan,
+    required this.mengajar,
     required this.selesaiPulih,
   });
 
   final Pengaturan pengaturan;
+  final SimpananMengajar mengajar;
 
   final SimpananCatatan catatan;
   final SimpananPekerjaan pekerjaan;
@@ -36,6 +39,8 @@ class MenuCadangan extends StatelessWidget {
         await catatan.muat(),
         await pekerjaan.muat(),
         await kegiatan.muat(),
+        jadwal: await mengajar.jadwal.muat(),
+        jurnal: await mengajar.jurnal.muat(),
       );
       final tanggal = DateTime.now().toIso8601String().substring(0, 10);
       final tujuan = await FilePicker.saveFile(
@@ -79,7 +84,8 @@ class MenuCadangan extends StatelessWidget {
           'Semua data di HP akan DIGANTI dengan isi cadangan: '
           '${isi.kegiatan.length} kegiatan, '
           '${isi.pekerjaan.length} pekerjaan, '
-          '${isi.catatan.length} catatan.',
+          '${isi.catatan.length} catatan'
+          '${isi.jurnal == null ? '. Data mengajar tidak diubah.' : ', ${isi.jurnal!.length} jurnal.'}',
         ),
         actions: [
           TextButton(
@@ -99,6 +105,8 @@ class MenuCadangan extends StatelessWidget {
       await catatan.simpan(isi.catatan);
       await pekerjaan.simpan(isi.pekerjaan);
       await kegiatan.simpan(isi.kegiatan);
+      if (isi.jadwal != null) await mengajar.jadwal.simpan(isi.jadwal!);
+      if (isi.jurnal != null) await mengajar.jurnal.simpan(isi.jurnal!);
     } catch (_) {
       pesan('Gagal memulihkan. Coba pulihkan sekali lagi.');
       selesaiPulih();

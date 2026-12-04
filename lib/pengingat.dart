@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'catatan.dart';
 import 'kegiatan.dart';
+import 'mengajar.dart';
 import 'pekerjaan.dart';
 import 'pengaturan.dart';
 
@@ -82,7 +83,10 @@ class Pengingat {
     required this.pekerjaan,
     required this.catatan,
     required this.pengaturan,
+    required this.mengajar,
   });
+
+  final SimpananMengajar mengajar;
 
   final SimpananKegiatan kegiatan;
   final SimpananPekerjaan pekerjaan;
@@ -115,7 +119,8 @@ class Pengingat {
     final daftarPekerjaan = await pekerjaan.muat();
     final adaData = daftarKegiatan.isNotEmpty ||
         daftarPekerjaan.isNotEmpty ||
-        (await catatan.muat()).isNotEmpty;
+        (await catatan.muat()).isNotEmpty ||
+        (await mengajar.jurnal.muat()).isNotEmpty;
     final rencana = susunNotifikasi(
       daftarKegiatan,
       daftarPekerjaan,
