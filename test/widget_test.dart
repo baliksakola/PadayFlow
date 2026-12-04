@@ -174,14 +174,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('PaDayFlow'), findsOneWidget);
 
+    bool bisaKeluar() => (tester.widget(
+            find.byWidgetPredicate((w) => w is PopScope)) as PopScope)
+        .canPop;
+
     // Di Beranda, tekan pertama hanya memberi peringatan.
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Tekan sekali lagi untuk keluar'), findsOneWidget);
-    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
+    expect(bisaKeluar(), isTrue);
 
     // Setelah 2 detik harus dua kali lagi.
     await tester.pump(const Duration(seconds: 2));
-    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+    expect(bisaKeluar(), isFalse);
   });
 }
