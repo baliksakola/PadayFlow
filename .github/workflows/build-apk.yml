@@ -24,6 +24,7 @@ jobs:
         run: |
           flutter create --platforms=android --org id.paday --project-name padayflow .
           sed -i 's/android:label="padayflow"/android:label="PaDayFlow"/' android/app/src/main/AndroidManifest.xml
+          cp -r android_res/. android/app/src/main/res/
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test

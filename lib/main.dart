@@ -1,22 +1,27 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'catatan.dart';
 import 'halaman_catatan.dart';
+import 'halaman_pekerjaan.dart';
+import 'pekerjaan.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final folder = await getApplicationDocumentsDirectory();
   final simpanan = SimpananCatatan(File('${folder.path}/catatan.json'));
-  runApp(PaDayFlowApp(simpanan: simpanan));
+  final pekerjaan = SimpananPekerjaan(File('${folder.path}/pekerjaan.json'));
+  runApp(PaDayFlowApp(simpanan: simpanan, pekerjaan: pekerjaan));
 }
 
 class PaDayFlowApp extends StatelessWidget {
-  const PaDayFlowApp({super.key, required this.simpanan});
+  const PaDayFlowApp({super.key, required this.simpanan, required this.pekerjaan});
 
   final SimpananCatatan simpanan;
+  final SimpananPekerjaan pekerjaan;
 
   @override
   Widget build(BuildContext context) {
@@ -24,15 +29,19 @@ class PaDayFlowApp extends StatelessWidget {
       title: 'PaDayFlow',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: const Color(0xFF1565C0)),
-      home: HalamanUtama(simpanan: simpanan),
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: HalamanUtama(simpanan: simpanan, pekerjaan: pekerjaan),
     );
   }
 }
 
 class HalamanUtama extends StatefulWidget {
-  const HalamanUtama({super.key, required this.simpanan});
+  const HalamanUtama({super.key, required this.simpanan, required this.pekerjaan});
 
   final SimpananCatatan simpanan;
+  final SimpananPekerjaan pekerjaan;
 
   @override
   State<HalamanUtama> createState() => _HalamanUtamaState();
@@ -55,7 +64,9 @@ class _HalamanUtamaState extends State<HalamanUtama> {
       appBar: AppBar(title: Text(menu.judul)),
       body: _indeks == 3
           ? HalamanCatatan(simpanan: widget.simpanan)
-          : Center(
+          : _indeks == 2
+              ? HalamanPekerjaan(simpanan: widget.pekerjaan)
+              : Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
+import 'simpanan.dart';
 
 class Catatan {
   Catatan({
@@ -51,29 +50,7 @@ List<Catatan> saringCatatan(List<Catatan> semua, String kata, String? kategori) 
   return hasil;
 }
 
-/// Menyimpan catatan ke satu berkas JSON di HP.
-class SimpananCatatan {
-  SimpananCatatan(this.berkas);
-
-  final File berkas;
-  Future<void> _antrean = Future.value();
-
-  Future<List<Catatan>> muat() async {
-    if (!await berkas.exists()) return [];
-    final data = jsonDecode(await berkas.readAsString()) as List<dynamic>;
-    return [for (final j in data) Catatan.dariJson(j as Map<String, dynamic>)];
-  }
-
-  /// Tulis ke berkas sementara lalu ganti nama, agar data lama tidak rusak
-  /// bila aplikasi terhenti saat menyimpan. Penulisan dijalankan berurutan.
-  Future<void> simpan(List<Catatan> semua) {
-    final isi = jsonEncode([for (final c in semua) c.keJson()]);
-    final tugas = _antrean.then((_) async {
-      final sementara = File('${berkas.path}.tmp');
-      await sementara.writeAsString(isi, flush: true);
-      await sementara.rename(berkas.path);
-    });
-    _antrean = tugas.catchError((_) {});
-    return tugas;
-  }
+class SimpananCatatan extends Simpanan<Catatan> {
+  SimpananCatatan(super.berkas)
+      : super(dariJson: Catatan.dariJson, keJson: (c) => c.keJson());
 }

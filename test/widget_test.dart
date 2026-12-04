@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/catatan.dart';
 import 'package:padayflow/main.dart';
+import 'package:padayflow/pekerjaan.dart';
 
 Catatan buat(String id, String judul,
         {bool sematkan = false, String kategori = ''}) =>
@@ -36,9 +37,23 @@ void main() {
     expect((await simpanan.muat()).single.judul, 'Dua');
   });
 
+  test('urutan, keterlambatan, dan simpanan pekerjaan', () {
+    final a = Pekerjaan(id: 'a', judul: 'A');
+    final b = Pekerjaan(id: 'b', judul: 'B', tenggat: DateTime(2026, 1, 5));
+    final c = b.denganStatus(Status.selesai);
+    expect(urutkanPekerjaan([c, a, b]), [b, a, c]);
+    expect(b.terlambat(DateTime(2026, 1, 5, 23)), isFalse);
+    expect(b.terlambat(DateTime(2026, 1, 6)), isTrue);
+    expect(c.terlambat(DateTime(2026, 2)), isFalse);
+    expect(Pekerjaan.dariJson(b.keJson().cast()).tenggat, b.tenggat);
+  });
+
   testWidgets('menu bawah berpindah halaman', (tester) async {
     await tester.pumpWidget(
-        PaDayFlowApp(simpanan: SimpananCatatan(File('tidak-ada.json'))));
+        PaDayFlowApp(
+      simpanan: SimpananCatatan(File('tidak-ada.json')),
+      pekerjaan: SimpananPekerjaan(File('tidak-ada-2.json')),
+    ));
     expect(find.text('Beranda'), findsNWidgets(2));
     await tester.tap(find.text('Kegiatan'));
     await tester.pumpAndSettle();
