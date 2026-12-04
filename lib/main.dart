@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -99,6 +100,27 @@ class _HalamanUtamaState extends State<HalamanUtama>
     pengaturan: widget.pengaturan,
   );
   int _pemulihan = 0;
+  bool _siapKeluar = false;
+  Timer? _batasKeluar;
+
+  /// Kembali dari menu lain menuju Beranda; di Beranda tekan dua kali.
+  void _kembali() {
+    if (_indeks != 0) {
+      setState(() => _indeks = 0);
+      return;
+    }
+    setState(() => _siapKeluar = true);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text('Tekan sekali lagi untuk keluar'),
+        duration: Duration(seconds: 2),
+      ));
+    _batasKeluar?.cancel();
+    _batasKeluar = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _siapKeluar = false);
+    });
+  }
 
   static const _menu = [
     (judul: 'Beranda', ikon: Icons.home_outlined),
@@ -116,6 +138,7 @@ class _HalamanUtamaState extends State<HalamanUtama>
 
   @override
   void dispose() {
+    _batasKeluar?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -139,7 +162,12 @@ class _HalamanUtamaState extends State<HalamanUtama>
         if (mounted) setState(() => _pemulihan++);
       },
     );
-    return Scaffold(
+    return PopScope(
+      canPop: _siapKeluar && _indeks == 0,
+      onPopInvokedWithResult: (sudahKeluar, _) {
+        if (!sudahKeluar) _kembali();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(_indeks == 0 ? 'PaDayFlow' : menu.judul),
         actions: [
@@ -186,6 +214,6 @@ class _HalamanUtamaState extends State<HalamanUtama>
             NavigationDestination(icon: Icon(m.ikon), label: m.judul),
         ],
       ),
-    );
+    ));
   }
 }

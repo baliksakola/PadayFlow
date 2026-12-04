@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/cadangan.dart';
 import 'package:padayflow/catatan.dart';
@@ -167,5 +168,20 @@ void main() {
     // Bukan pumpAndSettle: indikator memuat berputar terus saat tes.
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Kegiatan'), findsNWidgets(2));
+
+    // Dari menu lain, tombol kembali menuju Beranda.
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('PaDayFlow'), findsOneWidget);
+
+    // Di Beranda, tekan pertama hanya memberi peringatan.
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Tekan sekali lagi untuk keluar'), findsOneWidget);
+    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
+
+    // Setelah 2 detik harus dua kali lagi.
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
   });
 }
