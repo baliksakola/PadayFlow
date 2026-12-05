@@ -58,3 +58,14 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
 }
 ''')
+
+# Android Lint crash saat memeriksa pustaka pihak ketiga (bug di lint), jadi
+# pemeriksaan lintVital saat build rilis dimatikan.
+with open('android/build.gradle.kts', 'a') as f:
+    f.write('''
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) enabled = false
+    }
+}
+''')
