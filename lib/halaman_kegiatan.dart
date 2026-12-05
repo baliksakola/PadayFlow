@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'kegiatan.dart';
@@ -365,6 +367,8 @@ class _HalamanUbahKegiatanState extends State<HalamanUbahKegiatan> {
             ],
             const SizedBox(height: 12),
             const Text('Ingatkan sebelumnya'),
+            if (Platform.isWindows)
+              const Text('Notifikasi hanya muncul di HP.'),
             Wrap(
               spacing: 8,
               children: [

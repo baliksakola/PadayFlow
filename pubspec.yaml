@@ -1,7 +1,7 @@
 name: padayflow
 description: Pengelola kegiatan, pekerjaan, dan catatan penting.
 publish_to: none
-version: 1.5.0+11
+version: 1.6.0+12
 
 environment:
   sdk: ^3.5.0

@@ -25,7 +25,11 @@ import 'simpanan.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final folder = await getApplicationDocumentsDirectory();
+  // Di Windows, folder Dokumen milik pengguna tidak dipakai menyimpan data.
+  final folder = Platform.isWindows
+      ? await getApplicationSupportDirectory()
+      : await getApplicationDocumentsDirectory();
+  await folder.create(recursive: true);
   final simpanan = SimpananCatatan(File('${folder.path}/catatan.json'));
   final pekerjaan = SimpananPekerjaan(File('${folder.path}/pekerjaan.json'));
   final kegiatan = SimpananKegiatan(File('${folder.path}/kegiatan.json'));

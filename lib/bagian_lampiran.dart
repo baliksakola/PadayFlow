@@ -162,14 +162,19 @@ class _BagianLampiranState extends State<BagianLampiran> {
         Wrap(
           spacing: 8,
           children: [
-            tombol(Icons.photo_camera, 'Kamera',
-                () => _foto(ImageSource.camera)),
+            if (!Platform.isWindows)
+              tombol(Icons.photo_camera, 'Kamera',
+                  () => _foto(ImageSource.camera)),
             tombol(Icons.photo, 'Galeri', () => _foto(ImageSource.gallery)),
             tombol(Icons.attach_file, 'File', _berkas),
             tombol(Icons.mic, 'Rekam', _rekam),
-            tombol(Icons.keyboard_voice, 'Bicara jadi tulisan', _dikte),
+            if (!Platform.isWindows)
+              tombol(Icons.keyboard_voice, 'Bicara jadi tulisan', _dikte),
           ],
         ),
+        if (Platform.isWindows)
+          const Text('Untuk dikte di laptop: klik isian, lalu tekan '
+              'tombol Windows + H.'),
         for (final l in widget.lampiran)
           ListTile(
             contentPadding: EdgeInsets.zero,

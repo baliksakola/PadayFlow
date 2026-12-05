@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK dan Windows
 
 on:
   push:
@@ -47,3 +47,32 @@ jobs:
         with:
           name: PaDayFlow-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+      - name: Siapkan folder Windows
+        shell: bash
+        run: |
+          flutter create --platforms=windows --org id.paday --project-name padayflow .
+          grep -q 'L"padayflow"' windows/runner/main.cpp
+          sed -i 's/L"padayflow"/L"PaDayFlow"/' windows/runner/main.cpp
+          cp windows_res/app_icon.ico windows/runner/resources/app_icon.ico
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Sertakan pustaka Visual C++
+        shell: bash
+        run: |
+          for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$f" build/windows/x64/runner/Release/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PaDayFlow-windows
+          path: build/windows/x64/runner/Release

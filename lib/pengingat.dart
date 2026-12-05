@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -107,6 +109,7 @@ class Pengingat {
   }
 
   Future<String?> _sinkron() async {
+    if (Platform.isWindows) return null; // pengingat hanya di HP
     if (!_siap) {
       await _notif.initialize(
         settings: const InitializationSettings(

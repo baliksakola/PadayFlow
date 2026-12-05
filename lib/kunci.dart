@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -14,7 +16,11 @@ Future<HasilKunci> verifikasiPemilik(String alasan) async {
     );
     return ya ? HasilKunci.berhasil : HasilKunci.gagal;
   } on LocalAuthException catch (e) {
-    return e.code == LocalAuthExceptionCode.noCredentialsSet
+    // Windows melaporkan Windows Hello yang belum diatur dengan kode lain.
+    return e.code == LocalAuthExceptionCode.noCredentialsSet ||
+            (Platform.isWindows &&
+                (e.code == LocalAuthExceptionCode.noBiometricHardware ||
+                    e.code == LocalAuthExceptionCode.noBiometricsEnrolled))
         ? HasilKunci.tidakAdaKunci
         : HasilKunci.gagal;
   } catch (_) {
