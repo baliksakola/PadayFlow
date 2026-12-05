@@ -15,7 +15,13 @@ ganti(manifest, '<application', '''<uses-permission android:name="android.permis
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application''')
+ganti(manifest, '<queries>', '''<queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>''')
 paket = 'com.dexterous.flutterlocalnotifications'
 ganti(manifest, '</application>', f'''    <receiver android:exported="false" android:name="{paket}.ScheduledNotificationReceiver"/>
         <receiver android:exported="false" android:name="{paket}.ScheduledNotificationBootReceiver">

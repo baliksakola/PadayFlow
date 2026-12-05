@@ -1,3 +1,4 @@
+import 'lampiran.dart';
 import 'simpanan.dart';
 
 class Catatan {
@@ -8,7 +9,10 @@ class Catatan {
     required this.kategori,
     required this.disematkan,
     required this.diubah,
+    this.lampiran = const [],
   });
+
+  final List<Lampiran> lampiran;
 
   final String id;
   final String judul;
@@ -24,6 +28,7 @@ class Catatan {
         'kategori': kategori,
         'disematkan': disematkan,
         'diubah': diubah.toIso8601String(),
+        'lampiran': [for (final l in lampiran) l.keJson()],
       };
 
   factory Catatan.dariJson(Map<String, dynamic> j) => Catatan(
@@ -33,6 +38,7 @@ class Catatan {
         kategori: j['kategori'] as String,
         disematkan: j['disematkan'] as bool,
         diubah: DateTime.parse(j['diubah'] as String),
+        lampiran: Lampiran.daftar(j['lampiran']),
       );
 }
 

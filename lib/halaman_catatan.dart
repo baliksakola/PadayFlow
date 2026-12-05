@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'bagian_lampiran.dart';
 import 'catatan.dart';
+import 'lampiran.dart';
 
 class HalamanCatatan extends StatefulWidget {
   const HalamanCatatan({super.key, required this.simpanan});
@@ -169,6 +171,8 @@ class _HalamanUbahCatatanState extends State<HalamanUbahCatatan> {
   late final _isi = TextEditingController(text: widget.catatan?.isi);
   late final _kategori = TextEditingController(text: widget.catatan?.kategori);
   late bool _sematkan = widget.catatan?.disematkan ?? false;
+  late final List<Lampiran> _lampiranAwal = widget.catatan?.lampiran ?? const [];
+  late List<Lampiran> _lampiran = _lampiranAwal;
 
   @override
   void dispose() {
@@ -182,7 +186,8 @@ class _HalamanUbahCatatanState extends State<HalamanUbahCatatan> {
       _judul.text != (widget.catatan?.judul ?? '') ||
       _isi.text != (widget.catatan?.isi ?? '') ||
       _kategori.text != (widget.catatan?.kategori ?? '') ||
-      _sematkan != (widget.catatan?.disematkan ?? false);
+      _sematkan != (widget.catatan?.disematkan ?? false) ||
+      !identical(_lampiran, _lampiranAwal);
 
   void _simpan() {
     final judul = _judul.text.trim();
@@ -201,6 +206,7 @@ class _HalamanUbahCatatanState extends State<HalamanUbahCatatan> {
         kategori: _kategori.text.trim(),
         disematkan: _sematkan,
         diubah: DateTime.now(),
+        lampiran: _lampiran,
       )),
     );
   }
@@ -283,6 +289,11 @@ class _HalamanUbahCatatanState extends State<HalamanUbahCatatan> {
               maxLines: null,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Isi'),
+            ),
+            BagianLampiran(
+              lampiran: _lampiran,
+              isian: _isi,
+              ubah: (v) => setState(() => _lampiran = v),
             ),
           ],
         ),

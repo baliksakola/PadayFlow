@@ -15,6 +15,7 @@ import 'halaman_pencarian.dart';
 import 'halaman_pekerjaan.dart';
 import 'kegiatan.dart';
 import 'kunci.dart';
+import 'lampiran.dart';
 import 'mengajar.dart';
 import 'menu_cadangan.dart';
 import 'pekerjaan.dart';
@@ -34,6 +35,8 @@ Future<void> main() async {
     Simpanan(File('${folder.path}/jurnal.json'),
         dariJson: Jurnal.dariJson, keJson: (j) => j.keJson()),
   );
+  Lampiran.folder = Directory('${folder.path}/lampiran');
+  bersihkanDariDokumen(folder);
   final pengaturan = Pengaturan(File('${folder.path}/pengaturan.json'));
   await pengaturan.muat();
   runApp(PaDayFlowApp(

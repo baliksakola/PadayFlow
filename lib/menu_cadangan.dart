@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'cadangan.dart';
 import 'cadangan_otomatis.dart';
+import 'cadangan_zip.dart';
 import 'catatan.dart';
 import 'kegiatan.dart';
 import 'kunci.dart';
@@ -58,9 +58,9 @@ class MenuCadangan extends StatelessWidget {
       final isi = await _kumpulkan();
       final tanggal = DateTime.now().toIso8601String().substring(0, 10);
       final tujuan = await FilePicker.saveFile(
-        fileName: 'PaDayFlow-cadangan-$tanggal.json',
-        bytes: utf8.encode(isi.keTeks()),
-        mimeType: 'application/json',
+        fileName: 'PaDayFlow-cadangan-$tanggal.zip',
+        bytes: await buatZip(isi),
+        mimeType: 'application/zip',
       );
       if (tujuan == null) return; // dibatalkan
       await pengaturan.catatCadangan(DateTime.now());
@@ -79,17 +79,17 @@ class MenuCadangan extends StatelessWidget {
     void pesan(String teks) =>
         layar.showSnackBar(SnackBar(content: Text(teks)));
 
-    final IsiCadangan isi;
+    final CadanganTerbaca baca;
     try {
       final berkas = await FilePicker.pickFile();
       if (berkas == null) return;
-      isi = IsiCadangan.dariTeks(utf8.decode(await berkas.readAsBytes()));
+      baca = bacaCadangan(await berkas.readAsBytes());
     } catch (_) {
       pesan('Berkas bukan cadangan PaDayFlow yang utuh.');
       return;
     }
     if (!context.mounted) return;
-    await _terapkan(context, isi);
+    await _terapkan(context, baca.isi, baca.tulisLampiran);
   }
 
   Future<void> _pilihOtomatis(BuildContext context) async {
@@ -128,7 +128,8 @@ class MenuCadangan extends StatelessWidget {
     if (context.mounted) await _terapkan(context, isi);
   }
 
-  Future<void> _terapkan(BuildContext context, IsiCadangan isi) async {
+  Future<void> _terapkan(BuildContext context, IsiCadangan isi,
+      [Future<void> Function()? siapkanLampiran]) async {
     final layar = ScaffoldMessenger.of(context);
     void pesan(String teks) =>
         layar.showSnackBar(SnackBar(content: Text(teks)));
@@ -159,6 +160,7 @@ class MenuCadangan extends StatelessWidget {
     if (ya != true) return;
 
     try {
+      await siapkanLampiran?.call();
       await catatan.simpan(isi.catatan);
       await pekerjaan.simpan(isi.pekerjaan);
       await kegiatan.simpan(isi.kegiatan);

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/cadangan.dart';
 import 'package:padayflow/cadangan_otomatis.dart';
+import 'package:padayflow/cadangan_zip.dart';
+import 'package:padayflow/lampiran.dart';
 import 'package:padayflow/halaman_pencarian.dart';
 import 'package:padayflow/catatan.dart';
 import 'package:padayflow/halaman_beranda.dart';
@@ -232,6 +234,48 @@ void main() {
     );
     expect(hasil.map((h) => h.jenis), ['Pekerjaan', 'Catatan', 'Jurnal']);
     expect(cariSemua('  ', [buat('1', 'x')], [], [], []), isEmpty);
+  });
+
+  test('cadangan ZIP membawa lampiran dan menolak nama berbahaya', () async {
+    final akar = await Directory.systemTemp.createTemp();
+    addTearDown(() => akar.delete(recursive: true));
+    Lampiran.folder = Directory('${akar.path}/lampiran');
+    final sumber = File('${akar.path}/asli.jpg')..writeAsBytesSync([1, 2, 3]);
+    final l = await Lampiran.salin(sumber, 'asli.jpg', JenisLampiran.foto);
+    final catatan = Catatan(
+        id: '1',
+        judul: 'j',
+        isi: '',
+        kategori: '',
+        disematkan: false,
+        diubah: DateTime(2026),
+        lampiran: [l]);
+    final zip = await buatZip(IsiCadangan([catatan], [], []));
+
+    await l.lokasi.delete();
+    final baca = bacaCadangan(zip);
+    await baca.tulisLampiran();
+    expect(await l.lokasi.readAsBytes(), [1, 2, 3]);
+    expect(baca.isi.catatan.single.lampiran.single.nama, 'asli.jpg');
+
+    // Cadangan JSON versi lama masih bisa dibaca.
+    final lama = bacaCadangan(IsiCadangan([], [], []).keTeks().codeUnits);
+    expect(lama.isi.catatan, isEmpty);
+    expect(() => bacaCadangan([0x50, 0x4B, 1, 2]), throwsFormatException);
+    for (final n in ['../x', 'a/b', '..', '']) {
+      expect(
+          () => Lampiran.dariJson({'berkas': n, 'nama': 'n', 'jenis': 'foto'}),
+          throwsFormatException);
+    }
+
+    // Hanya lampiran tak terpakai dan sudah lama yang dihapus.
+    final besok = DateTime.now().add(const Duration(days: 2));
+    await bersihkanLampiran(Lampiran.folder, ['"${l.berkas}"'], besok);
+    expect(l.lokasi.existsSync(), isTrue);
+    await bersihkanLampiran(Lampiran.folder, [], DateTime.now());
+    expect(l.lokasi.existsSync(), isTrue);
+    await bersihkanLampiran(Lampiran.folder, [], besok);
+    expect(l.lokasi.existsSync(), isFalse);
   });
 
   testWidgets('menu bawah berpindah halaman', (tester) async {

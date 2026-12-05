@@ -1,3 +1,4 @@
+import 'lampiran.dart';
 import 'simpanan.dart';
 
 enum Prioritas {
@@ -35,7 +36,10 @@ class Pekerjaan {
     this.status = Status.belum,
     this.ingat = true,
     this.sub = const [],
+    this.lampiran = const [],
   });
+
+  final List<Lampiran> lampiran;
 
   final List<SubTugas> sub;
 
@@ -70,6 +74,7 @@ class Pekerjaan {
         status: baru,
         ingat: ingat,
         sub: sub,
+        lampiran: lampiran,
       );
 
   Map<String, Object?> keJson() => {
@@ -80,6 +85,7 @@ class Pekerjaan {
         'prioritas': prioritas.name,
         'status': status.name,
         'ingat': ingat,
+        'lampiran': [for (final l in lampiran) l.keJson()],
         'sub': [
           for (final s in sub) {'judul': s.judul, 'selesai': s.selesai},
         ],
@@ -95,6 +101,7 @@ class Pekerjaan {
         prioritas: Prioritas.values.byName(j['prioritas'] as String),
         status: Status.values.byName(j['status'] as String),
         ingat: j['ingat'] as bool? ?? true,
+        lampiran: Lampiran.daftar(j['lampiran']),
         sub: [
           for (final s in j['sub'] as List<dynamic>? ?? const [])
             SubTugas((s as Map<String, dynamic>)['judul'] as String,

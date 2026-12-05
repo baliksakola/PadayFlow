@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'bagian_lampiran.dart';
+import 'lampiran.dart';
 import 'pekerjaan.dart';
 import 'pengingat.dart';
 
@@ -185,6 +187,8 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
   late bool _ingat = widget.lama?.ingat ?? true;
   late List<SubTugas> _sub = [...?widget.lama?.sub];
   final _subBaru = TextEditingController();
+  late final List<Lampiran> _lampiranAwal = widget.lama?.lampiran ?? const [];
+  late List<Lampiran> _lampiran = _lampiranAwal;
   late final List<SubTugas> _subAwal = _sub;
 
   void _tambahSub() {
@@ -210,7 +214,8 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
       _status != (widget.lama?.status ?? Status.belum) ||
       _ingat != (widget.lama?.ingat ?? true) ||
       _subBaru.text.trim().isNotEmpty ||
-      !identical(_sub, _subAwal);
+      !identical(_sub, _subAwal) ||
+      !identical(_lampiran, _lampiranAwal);
 
   void _simpan() {
     final judul = _judul.text.trim();
@@ -232,6 +237,7 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
         status: _status,
         ingat: _ingat,
         sub: _sub,
+        lampiran: _lampiran,
       )),
     );
   }
@@ -349,6 +355,11 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
                   onPressed: _tambahSub,
                 ),
               ),
+            ),
+            BagianLampiran(
+              lampiran: _lampiran,
+              isian: _ket,
+              ubah: (v) => setState(() => _lampiran = v),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
