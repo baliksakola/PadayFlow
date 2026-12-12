@@ -26,8 +26,9 @@ List<RencanaNotif> susunNotifikasi(
   List<Kegiatan> kegiatan,
   List<Pekerjaan> pekerjaan,
   DateTime? cadangan,
-  DateTime sekarang,
-) {
+  DateTime sekarang, {
+  int batas = 200,
+}) {
   final hasil = <RencanaNotif>[];
   for (final k in kegiatan) {
     if (k.ingatMenit == null) continue;
@@ -76,7 +77,7 @@ List<RencanaNotif> susunNotifikasi(
         'Buka aplikasi lalu pilih Cadangkan ke file.'));
   }
   hasil.sort((a, b) => a.saat.compareTo(b.saat));
-  return hasil.take(200).toList();
+  return hasil.take(batas).toList();
 }
 
 class Pengingat {
@@ -114,6 +115,12 @@ class Pengingat {
       await _notif.initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('ic_notif'),
+          // Izin iPhone baru diminta saat ada pengingat yang perlu dijadwalkan.
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
         ),
       );
       _siap = true;
@@ -129,13 +136,18 @@ class Pengingat {
       daftarPekerjaan,
       adaData ? pengaturan.jatuhTempoCadangan : null,
       DateTime.now(),
+      // iPhone hanya menyimpan 64 notifikasi terjadwal.
+      batas: Platform.isIOS ? 64 : 200,
     );
 
     await _notif.cancelAllPendingNotifications();
     if (rencana.isEmpty) return null;
     final android = _notif.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    if (await android?.requestNotificationsPermission() == false) {
+    final ios = _notif.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    if (await android?.requestNotificationsPermission() == false ||
+        await ios?.requestPermissions(alert: true, sound: true) == false) {
       return 'Izin notifikasi ditolak. Aktifkan di Pengaturan HP.';
     }
 
@@ -157,6 +169,7 @@ class Pengingat {
                 importance: Importance.high,
                 priority: Priority.high,
               ),
+              iOS: DarwinNotificationDetails(),
             ),
             androidScheduleMode: mode,
           );
