@@ -20,3 +20,9 @@ lalu pasang `PaDayFlow.ipa` dengan Sideloadly. Dengan Apple ID gratis aplikasi b
 7 hari; pasang ulang dengan Apple ID yang sama **tanpa menghapus aplikasi**.
 Pindah data dari Android atau Windows lewat **Cadangkan ke file** lalu **Pulihkan dari file**.
 iPhone hanya menyimpan 64 pengingat terjadwal; buka aplikasi sesekali agar jadwal diisi ulang.
+
+## Jurnal dan rekap
+
+Beranda menampilkan linimasa per hari. Materi bisa disalin dari jurnal sebelumnya atau
+diterapkan ke kelas lain di hari yang sama. Jurnal terlewat dihitung 14 hari ke belakang.
+Rekap bulanan menghitung jam dari isian **Jam ke**; pekerjaan selesai tercatat sejak versi 1.7.

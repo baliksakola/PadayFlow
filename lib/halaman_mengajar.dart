@@ -3,16 +3,26 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'halaman_rekap.dart';
+import 'halaman_terlewat.dart';
 import 'laporan.dart';
 import 'mengajar.dart';
+import 'pekerjaan.dart';
 import 'pengaturan.dart';
+
+/// Jurnal yang diisi (null berarti dihapus) beserta salinannya ke kelas lain.
+typedef HasilJurnal = (Jurnal?, List<Jurnal>);
 
 class HalamanMengajar extends StatefulWidget {
   const HalamanMengajar(
-      {super.key, required this.simpanan, required this.pengaturan});
+      {super.key,
+      required this.simpanan,
+      required this.pengaturan,
+      required this.pekerjaan});
 
   final SimpananMengajar simpanan;
   final Pengaturan pengaturan;
+  final SimpananPekerjaan pekerjaan;
 
   @override
   State<HalamanMengajar> createState() => _HalamanMengajarState();
@@ -80,11 +90,13 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
   }
 
   Future<void> _bukaJurnal([Jurnal? lama]) async {
-    final hasil = await Navigator.push<(Jurnal?,)>(
+    final hasil = await Navigator.push<HasilJurnal>(
       context,
       MaterialPageRoute(
         builder: (_) => HalamanUbahJurnal(
           lama: lama,
+          jadwal: _jadwal!,
+          semuaJurnal: _jurnal!,
           daftarKelas: {for (final s in _jadwal!) s.kelas}.toList()..sort(),
         ),
       ),
@@ -94,6 +106,7 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
       for (final j in _jurnal!)
         if (j.id != lama?.id) j,
       if (hasil.$1 != null) hasil.$1!,
+      ...hasil.$2,
     ]);
   }
 
@@ -203,6 +216,35 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
                                   ),
                           icon: const Icon(Icons.description_outlined),
                           label: const Text('Laporan'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => HalamanRekap(
+                                jurnal: jurnal,
+                                pekerjaan: widget.pekerjaan,
+                                pengaturan: widget.pengaturan,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.bar_chart),
+                          label: const Text('Rekap bulanan'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HalamanTerlewat(
+                                    simpanan: widget.simpanan),
+                              ),
+                            );
+                            if (mounted) await _muat();
+                          },
+                          icon: const Icon(Icons.pending_actions),
+                          label: Text('Belum diisi ('
+                              '${jurnalTerlewat(jadwal, jurnal, DateTime.now()).length})'),
                         ),
                       ],
                     ),
@@ -421,11 +463,21 @@ class _HalamanUbahSlotState extends State<HalamanUbahSlot> {
   }
 }
 
-/// [slot] mengisi kelas dan jam dari jadwal untuk jurnal baru.
+/// [slot] mengisi kelas dan jam dari jadwal untuk jurnal baru, dan [tanggal]
+/// mengisi tanggalnya bila bukan hari ini.
 class HalamanUbahJurnal extends StatefulWidget {
   const HalamanUbahJurnal(
-      {super.key, this.lama, this.slot, this.daftarKelas = const []});
+      {super.key,
+      this.lama,
+      this.slot,
+      this.tanggal,
+      this.daftarKelas = const [],
+      this.jadwal = const [],
+      this.semuaJurnal = const []});
 
+  final DateTime? tanggal;
+  final List<SlotJadwal> jadwal;
+  final List<Jurnal> semuaJurnal;
   final Jurnal? lama;
   final SlotJadwal? slot;
   final List<String> daftarKelas;
@@ -435,8 +487,9 @@ class HalamanUbahJurnal extends StatefulWidget {
 }
 
 class _HalamanUbahJurnalState extends State<HalamanUbahJurnal> {
-  late final DateTime _awal =
-      widget.lama?.tanggal ?? DateUtils.dateOnly(DateTime.now());
+  late final DateTime _awal = widget.lama?.tanggal ??
+      DateUtils.dateOnly(widget.tanggal ?? DateTime.now());
+  final _juga = <String>{};
   late DateTime _tanggal = _awal;
   late final String _kelasAwal =
       widget.lama?.kelas ?? widget.slot?.kelas ?? '';
@@ -445,6 +498,37 @@ class _HalamanUbahJurnalState extends State<HalamanUbahJurnal> {
   late final _jamKe = TextEditingController(text: _jamAwal);
   late final _materi = TextEditingController(text: widget.lama?.materi);
   late final _catatan = TextEditingController(text: widget.lama?.catatan);
+
+  @override
+  void initState() {
+    super.initState();
+    // Pilihan kelas lain bergantung pada kelas dan jam yang sedang diisi.
+    _kelas.addListener(_segarkan);
+    _jamKe.addListener(_segarkan);
+  }
+
+  void _segarkan() => setState(() {});
+
+  Future<void> _salinMateri() async {
+    final l = MaterialLocalizations.of(context);
+    final dipilih = await showModalBottomSheet<Jurnal>(
+      context: context,
+      builder: (c) => ListView(
+        children: [
+          for (final j in materiTerakhir(widget.semuaJurnal))
+            ListTile(
+              title: Text(j.materi,
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${j.kelas} • ${l.formatMediumDate(j.tanggal)}'),
+              onTap: () => Navigator.pop(c, j),
+            ),
+        ],
+      ),
+    );
+    if (dipilih == null || !mounted) return;
+    _materi.text = dipilih.materi;
+    _catatan.text = dipilih.catatan;
+  }
 
   @override
   void dispose() {
@@ -459,32 +543,50 @@ class _HalamanUbahJurnalState extends State<HalamanUbahJurnal> {
   Widget build(BuildContext context) {
     final lama = widget.lama;
     final l = MaterialLocalizations.of(context);
+    final lain = lama == null
+        ? slotLain(widget.jadwal, widget.semuaJurnal, _tanggal,
+            _kelas.text.trim(), _jamKe.text.trim())
+        : <SlotJadwal>[];
     return _Formulir(
       judul: lama == null ? 'Jurnal baru' : 'Ubah jurnal',
       berubah: () =>
           _tanggal != _awal ||
           _kelas.text != _kelasAwal ||
           _jamKe.text != _jamAwal ||
+          _juga.isNotEmpty ||
           _materi.text != (lama?.materi ?? '') ||
           _catatan.text != (lama?.catatan ?? ''),
       hapus: lama == null
           ? null
-          : () => Navigator.pop<(Jurnal?,)>(context, (null,)),
+          : () => Navigator.pop<HasilJurnal>(context, (null, const [])),
       simpan: () {
         if (_kelas.text.trim().isEmpty || _materi.text.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('Kelas dan materi wajib diisi.')));
           return;
         }
-        Navigator.pop<(Jurnal?,)>(context, (
+        final id = idBaru();
+        Navigator.pop<HasilJurnal>(context, (
           Jurnal(
-            id: lama?.id ?? idBaru(),
+            id: lama?.id ?? id,
             tanggal: _tanggal,
             kelas: _kelas.text.trim(),
             jamKe: _jamKe.text.trim(),
             materi: _materi.text.trim(),
             catatan: _catatan.text.trim(),
           ),
+          [
+            for (final s in lain)
+              if (_juga.contains(s.id))
+                Jurnal(
+                  id: '$id-${s.id}',
+                  tanggal: _tanggal,
+                  kelas: s.kelas,
+                  jamKe: s.jamKe,
+                  materi: _materi.text.trim(),
+                  catatan: _catatan.text.trim(),
+                ),
+          ],
         ));
       },
       isi: [
@@ -515,8 +617,34 @@ class _HalamanUbahJurnalState extends State<HalamanUbahJurnal> {
           ),
         _isian(_kelas, 'Kelas'),
         _isian(_jamKe, 'Jam ke'),
+        if (widget.semuaJurnal.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _salinMateri,
+              icon: const Icon(Icons.copy_all_outlined),
+              label: const Text('Salin materi sebelumnya'),
+            ),
+          ),
         _isian(_materi, 'Materi', baris: 3),
         _isian(_catatan, 'Catatan', baris: 3),
+        if (lain.isNotEmpty) ...[
+          const Text('Terapkan juga ke kelas lain di hari ini:'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final s in lain)
+                FilterChip(
+                  label: Text(s.jamKe.isEmpty
+                      ? s.kelas
+                      : '${s.kelas} (jam ${s.jamKe})'),
+                  selected: _juga.contains(s.id),
+                  onSelected: (v) => setState(
+                      () => v ? _juga.add(s.id) : _juga.remove(s.id)),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
