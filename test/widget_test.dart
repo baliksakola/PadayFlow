@@ -425,12 +425,17 @@ void main() {
         home: Scaffold(key: UniqueKey(), body: halaman),
       ));
       // Membaca berkas butuh waktu nyata, bukan waktu tiruan.
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 200 && find.text(teks).evaluate().isEmpty; i++) {
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }
-      expect(find.text(teks), findsWidgets);
+      final terlihat = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data)
+          .join(' | ');
+      expect(find.text(teks), findsWidgets,
+          reason: '${halaman.runtimeType}: $terlihat');
       expect(tester.takeException(), isNull);
     }
 
