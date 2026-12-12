@@ -150,7 +150,6 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
     if (jadwal == null || jurnal == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final l = MaterialLocalizations.of(context);
     final riwayat = jurnal.toList()
       ..sort((a, b) => b.tanggal.compareTo(a.tanggal));
 

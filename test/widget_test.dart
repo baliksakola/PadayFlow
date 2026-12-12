@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -371,8 +372,10 @@ void main() {
       Simpanan(f('r'), dariJson: Jurnal.dariJson, keJson: (j) => j.keJson()),
     );
     final kini = DateTime.now();
-    await tester.runAsync(() async {
-      await catatan.simpan([
+    // Ditulis langsung: simpan() yang ditunggu di dalam runAsync akan macet.
+    void tulis<T>(String nama, List<T> data, Map<String, Object?> Function(T) ke) =>
+        f(nama).writeAsStringSync(jsonEncode([for (final d in data) ke(d)]));
+    tulis<Catatan>('c', [
         Catatan(
             id: '1',
             judul: 'Catatan uji',
@@ -380,17 +383,17 @@ void main() {
             kategori: 'Sekolah',
             disematkan: true,
             diubah: kini),
-      ]);
-      await pekerjaan.simpan([
+    ], (c) => c.keJson());
+    tulis<Pekerjaan>('p', [
         Pekerjaan(
             id: 'p',
             judul: 'Tugas uji',
             tenggat: kini,
             sub: const [SubTugas('a')]),
-      ]);
-      await kegiatan
-          .simpan([Kegiatan(id: 1, judul: 'Rapat uji', waktu: kini)]);
-      await mengajar.jadwal.simpan([
+    ], (p) => p.keJson());
+    tulis<Kegiatan>('k', [Kegiatan(id: 1, judul: 'Rapat uji', waktu: kini)],
+        (k) => k.keJson());
+    tulis<SlotJadwal>('j', [
         SlotJadwal(
             id: 'a',
             hari: kini.weekday,
@@ -398,16 +401,15 @@ void main() {
             jamKe: '1-2',
             mulai: '07:00',
             selesai: '08:20'),
-      ]);
-      await mengajar.jurnal.simpan([
+    ], (s) => s.keJson());
+    tulis<Jurnal>('r', [
         Jurnal(
             id: 'j',
             tanggal: kini.subtract(const Duration(days: 8)),
             kelas: 'X TKR 3',
             jamKe: '1-2',
             materi: 'Aljabar'),
-      ]);
-    });
+    ], (j) => j.keJson());
     final pengingat = Pengingat(
         kegiatan: kegiatan,
         pekerjaan: pekerjaan,
