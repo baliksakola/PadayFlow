@@ -4,6 +4,7 @@ import 'bagian_lampiran.dart';
 import 'lampiran.dart';
 import 'pekerjaan.dart';
 import 'pengingat.dart';
+import 'tampilan.dart';
 
 String _tanggal(BuildContext context, DateTime t) =>
     MaterialLocalizations.of(context).formatMediumDate(t);
@@ -99,7 +100,8 @@ class _HalamanPekerjaanState extends State<HalamanPekerjaan> {
               children: [
                 for (final s in <Status?>[null, ...Status.values])
                   ChoiceChip(
-                    label: Text(s?.label ?? 'Semua'),
+                    label: Text('${s?.label ?? 'Semua'} '
+                        '(${semua.where((p) => s == null || p.status == s).length})'),
                     selected: _saring == s,
                     onSelected: (_) => setState(() => _saring = s),
                   ),
@@ -109,55 +111,68 @@ class _HalamanPekerjaanState extends State<HalamanPekerjaan> {
           Expanded(
             child: tampil.isEmpty
                 ? const Center(child: Text('Tidak ada pekerjaan.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 88),
-                    itemCount: tampil.length,
-                    itemBuilder: (_, i) {
-                      final p = tampil[i];
-                      final selesai = p.status == Status.selesai;
-                      final telat = p.terlambat(DateTime.now());
-                      return ListTile(
-                        leading: Checkbox(
-                          value: selesai,
-                          onChanged: (v) => _ganti([
-                            for (final x in semua)
-                              x.id == p.id
-                                  ? x.denganStatus(
-                                      v! ? Status.selesai : Status.belum)
-                                  : x,
-                          ]),
-                        ),
-                        trailing: Icon(Icons.flag,
-                            color: switch (p.prioritas) {
-                              Prioritas.tinggi => Colors.red,
-                              Prioritas.sedang => Colors.orange,
-                              Prioritas.rendah => Colors.green,
-                            }),
-                        title: Text(
-                          p.judul,
-                          style: selesai
-                              ? const TextStyle(
-                                  decoration: TextDecoration.lineThrough)
-                              : null,
-                        ),
-                        subtitle: Text(
-                          [
-                            p.status.label,
-                            if (p.sub.isNotEmpty) 'Sub-tugas ${p.kemajuan}',
-                            'Prioritas ${p.prioritas.label}',
-                            if (p.tenggat != null)
-                              _tanggal(context, p.tenggat!),
-                            if (telat) 'Terlambat',
-                          ].join(' • '),
-                          style: telat ? TextStyle(color: merah) : null,
-                        ),
-                        onTap: () => _buka(p),
-                      );
-                    },
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
+                    children: [
+                      for (final (nama, isi) in kelompokkan(tampil,
+                          (p) => kelompokPekerjaan(p, DateTime.now()))) ...[
+                        JudulBagian(nama),
+                        for (final p in isi) _kartu(p, semua, merah),
+                      ],
+                    ],
                   ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _kartu(Pekerjaan p, List<Pekerjaan> semua, Color merah) {
+    final selesai = p.status == Status.selesai;
+    final telat = p.terlambat(DateTime.now());
+    final warna = switch (p.prioritas) {
+      Prioritas.tinggi => Colors.red,
+      Prioritas.sedang => Colors.orange,
+      Prioritas.rendah => Colors.green,
+    };
+    final rincian = [
+      p.status.label,
+      if (p.sub.isNotEmpty) 'Sub-tugas ${p.kemajuan}',
+      'Prioritas ${p.prioritas.label}',
+      if (p.tenggat != null) _tanggal(context, p.tenggat!),
+      if (telat) 'Terlambat',
+    ].join(' • ');
+    return KartuBaris(
+      warna: warna,
+      depan: Checkbox(
+        value: selesai,
+        onChanged: (v) => _ganti([
+          for (final x in semua)
+            x.id == p.id
+                ? x.denganStatus(v! ? Status.selesai : Status.belum)
+                : x,
+        ]),
+      ),
+      judul: Text(
+        p.judul,
+        style: selesai
+            ? const TextStyle(decoration: TextDecoration.lineThrough)
+            : null,
+      ),
+      rincian: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(rincian, style: telat ? TextStyle(color: merah) : null),
+          if (p.sub.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: LinearProgressIndicator(
+                value: p.sub.where((s) => s.selesai).length / p.sub.length,
+              ),
+            ),
+        ],
+      ),
+      ketuk: () => _buka(p),
     );
   }
 }

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'kegiatan.dart';
 import 'pengingat.dart';
+import 'rekap.dart';
+import 'tampilan.dart';
 
 String _waktu(BuildContext context, DateTime t) {
   final l = MaterialLocalizations.of(context);
@@ -95,32 +97,40 @@ class _HalamanKegiatanState extends State<HalamanKegiatan> {
       ),
       body: tampil.isEmpty
           ? const Center(child: Text('Belum ada kegiatan.'))
-          : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 88),
-              itemCount: tampil.length,
-              itemBuilder: (_, i) {
-                final k = tampil[i];
-                final berikut = k.berikutnya(sekarang);
-                final lewat = berikut.isBefore(sekarang);
-                return Opacity(
-                  opacity: lewat ? 0.5 : 1,
-                  child: ListTile(
-                    leading: const Icon(Icons.event_outlined),
-                    title: Text(k.judul),
-                    subtitle: Text([
-                      _waktu(context, berikut),
-                      if (k.ulang != Ulang.tidak) k.ulang.label,
-                      k.tempat,
-                      if (lewat) 'Sudah lewat',
-                    ].where((t) => t.isNotEmpty).join(' • ')),
-                    trailing: !lewat && k.ingatMenit != null
-                        ? const Icon(Icons.notifications_active_outlined)
-                        : null,
-                    onTap: () => _buka(k),
-                  ),
-                );
-              },
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
+              children: [
+                for (final (nama, isi) in kelompokkan(
+                    tampil, (k) => kelompokKegiatan(k, sekarang))) ...[
+                  JudulBagian(nama),
+                  for (final k in isi) _kartu(k, sekarang),
+                ],
+              ],
             ),
+    );
+  }
+
+  Widget _kartu(Kegiatan k, DateTime sekarang) {
+    final berikut = k.berikutnya(sekarang);
+    final lewat = berikut.isBefore(sekarang);
+    return Opacity(
+      opacity: lewat ? 0.5 : 1,
+      child: KartuBaris(
+        warna: hijauKegiatan,
+        depan: Lencana('${berikut.day}',
+            namaBulan[berikut.month - 1].substring(0, 3),
+            warna: hijauKegiatan),
+        judul: Text(k.judul),
+        rincian: Text([
+          _waktu(context, berikut),
+          if (k.ulang != Ulang.tidak) k.ulang.label,
+          k.tempat,
+        ].where((t) => t.isNotEmpty).join(' • ')),
+        belakang: !lewat && k.ingatMenit != null
+            ? const Icon(Icons.notifications_active_outlined)
+            : null,
+        ketuk: () => _buka(k),
+      ),
     );
   }
 }

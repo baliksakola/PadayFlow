@@ -1,11 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padayflow/cadangan.dart';
 import 'package:padayflow/cadangan_otomatis.dart';
 import 'package:padayflow/cadangan_zip.dart';
 import 'package:padayflow/lampiran.dart';
+import 'package:padayflow/halaman_mengajar.dart';
+import 'package:padayflow/halaman_catatan.dart';
+import 'package:padayflow/halaman_pekerjaan.dart';
+import 'package:padayflow/halaman_kegiatan.dart';
+import 'package:padayflow/tampilan.dart';
 import 'package:padayflow/rekap.dart';
 import 'package:padayflow/halaman_pencarian.dart';
 import 'package:padayflow/catatan.dart';
@@ -327,6 +333,129 @@ void main() {
     expect([r.pertemuan, r.jam, r.selesai.length], [1, 2, 1]);
     final pdf = await buatPdfRekap(r, 'Guru');
     expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+  });
+
+  test('pengelompokan daftar', () {
+    final sekarang = DateTime(2026, 12, 14, 10);
+    String p(DateTime? t, [Status st = Status.belum]) => kelompokPekerjaan(
+        Pekerjaan(id: 'p', judul: 'p', tenggat: t, status: st), sekarang);
+    expect(p(DateTime(2026, 12, 13)), 'Terlambat');
+    expect(p(DateTime(2026, 12, 21)), '7 hari ke depan');
+    expect(p(DateTime(2026, 12, 22)), 'Nanti');
+    expect(p(null), 'Tanpa tenggat');
+    expect(p(null, Status.selesai), 'Selesai');
+    String k(DateTime w) => kelompokKegiatan(
+        Kegiatan(id: 1, judul: 'k', waktu: w), sekarang);
+    expect(k(DateTime(2026, 12, 14, 9)), 'Sudah lewat');
+    expect(k(DateTime(2026, 12, 14, 11)), 'Hari ini');
+    expect(k(DateTime(2026, 12, 15, 7)), 'Besok');
+    expect(k(DateTime(2027)), 'Nanti');
+  });
+
+  testWidgets('setiap halaman tampil dengan data tanpa galat', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final folder =
+        (await tester.runAsync(() => Directory.systemTemp.createTemp()))!;
+    addTearDown(() => folder.deleteSync(recursive: true));
+    File f(String n) => File('${folder.path}/$n.json');
+
+    final catatan = SimpananCatatan(f('c'));
+    final pekerjaan = SimpananPekerjaan(f('p'));
+    final kegiatan = SimpananKegiatan(f('k'));
+    final pengaturan = Pengaturan(f('s'));
+    final mengajar = SimpananMengajar(
+      Simpanan(f('j'),
+          dariJson: SlotJadwal.dariJson, keJson: (s) => s.keJson()),
+      Simpanan(f('r'), dariJson: Jurnal.dariJson, keJson: (j) => j.keJson()),
+    );
+    final kini = DateTime.now();
+    await tester.runAsync(() async {
+      await catatan.simpan([
+        Catatan(
+            id: '1',
+            judul: 'Catatan uji',
+            isi: 'isi',
+            kategori: 'Sekolah',
+            disematkan: true,
+            diubah: kini),
+      ]);
+      await pekerjaan.simpan([
+        Pekerjaan(
+            id: 'p',
+            judul: 'Tugas uji',
+            tenggat: kini,
+            sub: const [SubTugas('a')]),
+      ]);
+      await kegiatan
+          .simpan([Kegiatan(id: 1, judul: 'Rapat uji', waktu: kini)]);
+      await mengajar.jadwal.simpan([
+        SlotJadwal(
+            id: 'a',
+            hari: kini.weekday,
+            kelas: 'X TKR 3',
+            jamKe: '1-2',
+            mulai: '07:00',
+            selesai: '08:20'),
+      ]);
+      await mengajar.jurnal.simpan([
+        Jurnal(
+            id: 'j',
+            tanggal: kini.subtract(const Duration(days: 8)),
+            kelas: 'X TKR 3',
+            jamKe: '1-2',
+            materi: 'Aljabar'),
+      ]);
+    });
+    final pengingat = Pengingat(
+        kegiatan: kegiatan,
+        pekerjaan: pekerjaan,
+        catatan: catatan,
+        pengaturan: pengaturan,
+        mengajar: mengajar);
+
+    Future<void> tampilkan(Widget halaman, String teks) async {
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('id'),
+        supportedLocales: const [Locale('id')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(key: UniqueKey(), body: halaman),
+      ));
+      // Membaca berkas butuh waktu nyata, bukan waktu tiruan.
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(find.text(teks), findsWidgets);
+      expect(tester.takeException(), isNull);
+    }
+
+    await tampilkan(
+        HalamanBeranda(
+          catatan: catatan,
+          pekerjaan: pekerjaan,
+          kegiatan: kegiatan,
+          pengaturan: pengaturan,
+          mengajar: mengajar,
+          bukaMenu: (_) {},
+          cadangkan: () {},
+        ),
+        'X TKR 3');
+    await tampilkan(
+        HalamanKegiatan(simpanan: kegiatan, pengingat: pengingat),
+        'Rapat uji');
+    await tampilkan(
+        HalamanPekerjaan(simpanan: pekerjaan, pengingat: pengingat),
+        'Tugas uji');
+    await tampilkan(HalamanCatatan(simpanan: catatan), 'Catatan uji');
+    await tampilkan(
+        HalamanMengajar(
+            simpanan: mengajar,
+            pengaturan: pengaturan,
+            pekerjaan: pekerjaan),
+        'X TKR 3');
   });
 
   testWidgets('menu bawah berpindah halaman', (tester) async {
