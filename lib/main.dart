@@ -244,7 +244,9 @@ class _HalamanUtamaState extends State<HalamanUtama>
             simpanan: widget.pekerjaan, pengingat: _pengingat),
         3 => HalamanCatatan(simpanan: widget.simpanan),
         4 => HalamanMengajar(
-            simpanan: widget.mengajar, pengaturan: widget.pengaturan),
+            simpanan: widget.mengajar,
+            pengaturan: widget.pengaturan,
+            pekerjaan: widget.pekerjaan),
         _ => HalamanBeranda(
             key: ValueKey(_pemulihan),
             catatan: widget.simpanan,

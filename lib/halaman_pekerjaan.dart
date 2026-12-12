@@ -235,6 +235,11 @@ class _HalamanUbahPekerjaanState extends State<HalamanUbahPekerjaan> {
         tenggat: _tenggat,
         prioritas: _prioritas,
         status: _status,
+        selesaiPada: _status != Status.selesai
+            ? null
+            : widget.lama?.status == Status.selesai
+                ? widget.lama?.selesaiPada
+                : DateTime.now(),
         ingat: _ingat,
         sub: _sub,
         lampiran: _lampiran,

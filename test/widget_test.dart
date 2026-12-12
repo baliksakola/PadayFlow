@@ -6,6 +6,7 @@ import 'package:padayflow/cadangan.dart';
 import 'package:padayflow/cadangan_otomatis.dart';
 import 'package:padayflow/cadangan_zip.dart';
 import 'package:padayflow/lampiran.dart';
+import 'package:padayflow/rekap.dart';
 import 'package:padayflow/halaman_pencarian.dart';
 import 'package:padayflow/catatan.dart';
 import 'package:padayflow/halaman_beranda.dart';
@@ -276,6 +277,56 @@ void main() {
     expect(l.lokasi.existsSync(), isTrue);
     await bersihkanLampiran(Lampiran.folder, [], besok);
     expect(l.lokasi.existsSync(), isFalse);
+  });
+
+  test('jurnal terlewat, salin materi, dan kelas lain', () {
+    // 14 Desember 2026 hari Senin.
+    final jadwal = [
+      SlotJadwal(id: 'a', hari: 1, kelas: 'TKR 3', jamKe: '1-2'),
+      SlotJadwal(id: 'b', hari: 1, kelas: 'TKR 4', jamKe: '3-4'),
+    ];
+    final jurnal = [
+      Jurnal(
+          id: '1',
+          tanggal: DateTime(2026, 12, 7),
+          kelas: 'TKR 3',
+          jamKe: '1-2',
+          materi: 'Aljabar'),
+    ];
+    final terlewat = jurnalTerlewat(jadwal, jurnal, DateTime(2026, 12, 15));
+    expect([for (final (t, s) in terlewat) '${t.day} ${s.kelas}'],
+        ['14 TKR 3', '14 TKR 4', '7 TKR 4']);
+    expect(jurnalTerlewat(jadwal, [], DateTime(2026, 12, 15)), isEmpty);
+    expect(
+        slotLain(jadwal, jurnal, DateTime(2026, 12, 14), 'TKR 3', '1-2')
+            .map((s) => s.kelas),
+        ['TKR 4']);
+    expect(materiTerakhir([...jurnal, ...jurnal]).length, 1);
+  });
+
+  test('rekap bulanan', () async {
+    expect(['1-3', '1,2', '4', '', 'pagi'].map(jumlahJam), [3, 2, 1, 1, 1]);
+    Jurnal j(String id, DateTime t) =>
+        Jurnal(id: id, tanggal: t, kelas: 'A', jamKe: '1-2', materi: 'Aljabar');
+    final selesai = Pekerjaan(id: 'p', judul: 'Koreksi')
+        .denganStatus(Status.selesai);
+    expect(selesai.selesaiPada, isNotNull);
+    expect(Pekerjaan.dariJson(selesai.keJson().cast()).selesaiPada,
+        selesai.selesaiPada);
+    expect(selesai.denganStatus(Status.belum).selesaiPada, isNull);
+    final r = susunRekap(
+        [j('1', DateTime(2026, 12, 1)), j('2', DateTime(2026, 11, 30))],
+        [
+          Pekerjaan(
+              id: 'q',
+              judul: 'Soal',
+              status: Status.selesai,
+              selesaiPada: DateTime(2026, 12, 5)),
+        ],
+        DateTime(2026, 12));
+    expect([r.pertemuan, r.jam, r.selesai.length], [1, 2, 1]);
+    final pdf = await buatPdfRekap(r, 'Guru');
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
   });
 
   testWidgets('menu bawah berpindah halaman', (tester) async {

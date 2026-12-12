@@ -117,9 +117,61 @@ List<Jurnal> saringJurnal(
     });
 }
 
+/// Jurnal untuk [slot] pada [tanggal] sudah ditulis.
+bool sudahTerisi(Iterable<Jurnal> jurnal, SlotJadwal slot, DateTime tanggal) =>
+    jurnal.any((j) =>
+        j.kelas == slot.kelas &&
+        j.jamKe == slot.jamKe &&
+        j.tanggal.year == tanggal.year &&
+        j.tanggal.month == tanggal.month &&
+        j.tanggal.day == tanggal.day);
+
+/// Jadwal yang belum dibuatkan jurnal sebelum hari ini, terbaru dulu. Dihitung
+/// paling jauh [hari] hari ke belakang dan tidak sebelum jurnal pertama.
+List<(DateTime, SlotJadwal)> jurnalTerlewat(
+    List<SlotJadwal> jadwal, List<Jurnal> jurnal, DateTime sekarang,
+    {int hari = 14}) {
+  if (jurnal.isEmpty) return [];
+  var awal = jurnal.first.tanggal;
+  for (final j in jurnal) {
+    if (j.tanggal.isBefore(awal)) awal = j.tanggal;
+  }
+  awal = DateTime(awal.year, awal.month, awal.day);
+  final hasil = <(DateTime, SlotJadwal)>[];
+  for (var i = 1; i <= hari; i++) {
+    final t = DateTime(sekarang.year, sekarang.month, sekarang.day - i);
+    if (t.isBefore(awal)) break;
+    for (final s in urutkanJadwal(jadwal.where((s) => s.hari == t.weekday))) {
+      if (!sudahTerisi(jurnal, s, t)) hasil.add((t, s));
+    }
+  }
+  return hasil;
+}
+
+/// Jurnal terbaru dengan materi berbeda-beda, untuk disalin.
+List<Jurnal> materiTerakhir(Iterable<Jurnal> semua, {int batas = 20}) {
+  final urut = semua.toList()..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+  final ada = <String>{};
+  return urut
+      .where((j) => ada.add('${j.materi}\n${j.catatan}'))
+      .take(batas)
+      .toList();
+}
+
+/// Kelas lain di hari yang sama yang jurnalnya masih kosong.
+List<SlotJadwal> slotLain(List<SlotJadwal> jadwal, List<Jurnal> jurnal,
+        DateTime tanggal, String kelas, String jamKe) =>
+    urutkanJadwal(jadwal.where((s) =>
+        s.hari == tanggal.weekday &&
+        !(s.kelas == kelas && s.jamKe == jamKe) &&
+        !sudahTerisi(jurnal, s, tanggal)));
+
 class SimpananMengajar {
   SimpananMengajar(this.jadwal, this.jurnal);
 
   final Simpanan<SlotJadwal> jadwal;
   final Simpanan<Jurnal> jurnal;
+
+  Future<void> tambahJurnal(List<Jurnal> baru) async =>
+      jurnal.simpan([...await jurnal.muat(), ...baru]);
 }

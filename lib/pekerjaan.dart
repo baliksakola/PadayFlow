@@ -37,7 +37,11 @@ class Pekerjaan {
     this.ingat = true,
     this.sub = const [],
     this.lampiran = const [],
+    this.selesaiPada,
   });
+
+  /// Kapan ditandai selesai; kosong untuk data lama.
+  final DateTime? selesaiPada;
 
   final List<Lampiran> lampiran;
 
@@ -75,6 +79,9 @@ class Pekerjaan {
         ingat: ingat,
         sub: sub,
         lampiran: lampiran,
+        selesaiPada: baru == Status.selesai
+            ? (status == Status.selesai ? selesaiPada : DateTime.now())
+            : null,
       );
 
   Map<String, Object?> keJson() => {
@@ -85,6 +92,7 @@ class Pekerjaan {
         'prioritas': prioritas.name,
         'status': status.name,
         'ingat': ingat,
+        'selesaiPada': selesaiPada?.toIso8601String(),
         'lampiran': [for (final l in lampiran) l.keJson()],
         'sub': [
           for (final s in sub) {'judul': s.judul, 'selesai': s.selesai},
@@ -102,6 +110,9 @@ class Pekerjaan {
         status: Status.values.byName(j['status'] as String),
         ingat: j['ingat'] as bool? ?? true,
         lampiran: Lampiran.daftar(j['lampiran']),
+        selesaiPada: j['selesaiPada'] == null
+            ? null
+            : DateTime.parse(j['selesaiPada'] as String),
         sub: [
           for (final s in j['sub'] as List<dynamic>? ?? const [])
             SubTugas((s as Map<String, dynamic>)['judul'] as String,
