@@ -52,12 +52,12 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v5
-      # flutter-action butuh unzip, yang tidak selalu ada di PATH mesin Windows.
+      # flutter-action butuh unzip, yang tidak selalu ada di mesin Windows.
       - name: Pastikan unzip tersedia
         shell: pwsh
         run: |
           if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
-            "C:\Program Files\Git\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+            choco install unzip -y --no-progress
           }
       - uses: subosito/flutter-action@v2
         with:
