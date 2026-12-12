@@ -12,3 +12,11 @@ Kunci tanda tangan diambil dari secrets `KEYSTORE_BASE64` dan `KEYSTORE_PASSWORD
 
 APK dibuat otomatis oleh GitHub Actions: tab **Actions** > **Build APK** >
 pilih hasil terbaru > unduh **PaDayFlow-apk**.
+
+## iPhone
+
+Jalankan **Actions** > **Build iPhone** > **Run workflow**, unduh **PaDayFlow-ipa**,
+lalu pasang `PaDayFlow.ipa` dengan Sideloadly. Dengan Apple ID gratis aplikasi berlaku
+7 hari; pasang ulang dengan Apple ID yang sama **tanpa menghapus aplikasi**.
+Pindah data dari Android atau Windows lewat **Cadangkan ke file** lalu **Pulihkan dari file**.
+iPhone hanya menyimpan 64 pengingat terjadwal; buka aplikasi sesekali agar jadwal diisi ulang.
