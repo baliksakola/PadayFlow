@@ -9,6 +9,8 @@ import 'laporan.dart';
 import 'mengajar.dart';
 import 'pekerjaan.dart';
 import 'pengaturan.dart';
+import 'rekap.dart';
+import 'tampilan.dart';
 
 /// Jurnal yang diisi (null berarti dihapus) beserta salinannya ke kelas lain.
 typedef HasilJurnal = (Jurnal?, List<Jurnal>);
@@ -148,7 +150,6 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
     if (jadwal == null || jurnal == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final l = MaterialLocalizations.of(context);
     final riwayat = jurnal.toList()
       ..sort((a, b) => b.tanggal.compareTo(a.tanggal));
 
@@ -178,17 +179,21 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
                         ),
                       ],
                     ),
-                    for (final s in urutkanJadwal(jadwal))
-                      ListTile(
-                        leading: CircleAvatar(
-                            child: Text(namaHari[s.hari - 1].substring(0, 3))),
-                        title: Text(s.kelas),
-                        subtitle: Text(
-                            [namaHari[s.hari - 1], s.waktu]
-                                .where((t) => t.isNotEmpty)
-                                .join(' • ')),
-                        onTap: () => _bukaSlot(s),
-                      ),
+                    for (final (hari, isi) in kelompokkan(
+                        urutkanJadwal(jadwal), (s) => namaHari[s.hari - 1])) ...[
+                      JudulBagian(hari),
+                      for (final s in isi)
+                        KartuBaris(
+                          warna: oranye,
+                          depan: Lencana(
+                              s.jamKe.isEmpty ? '–' : s.jamKe, 'jam'),
+                          judul: Text(s.kelas),
+                          rincian: s.mulai.isEmpty
+                              ? null
+                              : Text('${s.mulai} - ${s.selesai}'),
+                          ketuk: () => _bukaSlot(s),
+                        ),
+                    ],
                   ],
                 ),
                 ListView(
@@ -253,13 +258,24 @@ class _HalamanMengajarState extends State<HalamanMengajar> {
                         padding: EdgeInsets.all(24),
                         child: Center(child: Text('Belum ada jurnal.')),
                       ),
-                    for (final j in riwayat)
-                      ListTile(
-                        title: Text('${j.kelas} • ${j.materi}',
-                            maxLines: 2, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(l.formatFullDate(j.tanggal)),
-                        onTap: () => _bukaJurnal(j),
-                      ),
+                    for (final (bulan, isi) in kelompokkan(
+                        riwayat,
+                        (j) => '${namaBulan[j.tanggal.month - 1]} '
+                            '${j.tanggal.year}')) ...[
+                      JudulBagian(bulan),
+                      for (final j in isi)
+                        KartuBaris(
+                          warna: oranye,
+                          depan: Lencana(
+                              '${j.tanggal.day}',
+                              namaHari[j.tanggal.weekday - 1]
+                                  .substring(0, 3)),
+                          judul: Text(j.kelas),
+                          rincian: Text(j.materi,
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ketuk: () => _bukaJurnal(j),
+                        ),
+                    ],
                   ],
                 ),
               ],

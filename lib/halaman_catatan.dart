@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'bagian_lampiran.dart';
 import 'catatan.dart';
 import 'lampiran.dart';
+import 'tampilan.dart';
 
 class HalamanCatatan extends StatefulWidget {
   const HalamanCatatan({super.key, required this.simpanan});
@@ -122,32 +123,35 @@ class _HalamanCatatanState extends State<HalamanCatatan> {
                         ? 'Belum ada catatan.'
                         : 'Tidak ada yang cocok.'),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 88),
-                    itemCount: tampil.length,
-                    itemBuilder: (_, i) {
-                      final c = tampil[i];
-                      return ListTile(
-                        leading: ikonKategori(c.kategori),
-                        title: Text(c.judul),
-                        subtitle: Text(
-                          [c.kategori, c.isi]
-                              .where((t) => t.isNotEmpty)
-                              .join(' • '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing:
-                            c.disematkan ? const Icon(Icons.push_pin) : null,
-                        onTap: () => _buka(c),
-                      );
-                    },
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
+                    children: [
+                      for (final (nama, isi) in kelompokkan(tampil,
+                          (c) => c.disematkan ? 'Tersemat' : 'Catatan')) ...[
+                        JudulBagian(nama),
+                        for (final c in isi) _kartu(c),
+                      ],
+                    ],
                   ),
           ),
         ],
       ),
     );
   }
+
+  Widget _kartu(Catatan c) => Card(
+        child: ListTile(
+          leading: ikonKategori(c.kategori),
+          title: Text(c.judul),
+          subtitle: Text(
+            [c.kategori, c.isi].where((t) => t.isNotEmpty).join(' • '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: c.disematkan ? const Icon(Icons.push_pin) : null,
+          onTap: () => _buka(c),
+        ),
+      );
 }
 
 /// `catatan` bernilai null berarti dihapus.
